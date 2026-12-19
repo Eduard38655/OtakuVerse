@@ -17,8 +17,6 @@ export const TTL = {
   identity: DAY,
 };
 
-const CACHE_ENABLED = Cache.enabled;
-
 const entries = new Map();
 const memos = new Map();
 const inflight = new Map();
@@ -50,7 +48,6 @@ export function needsRefresh(entry) {
 }
 
 export async function read(key) {
-  if (!CACHE_ENABLED) return null;
   const local = entries.get(key);
   if (local) {
     touch(entries, key, local);
@@ -68,7 +65,7 @@ export async function read(key) {
 }
 
 export function write(key, data, ttl, refreshAfter = ttl) {
-  if (!CACHE_ENABLED || data === undefined) return;
+  if (data === undefined) return;
   const now = Date.now();
   const entry = {
     data,

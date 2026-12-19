@@ -327,13 +327,10 @@ export async function getChapters(
         const provider = response[name];
         return provider ? [{ name, ...provider }] : [];
       });
-    const providersPath = preferredProvider
-      ? `${preferredProvider}/`
-      : `${EPISODE_PROVIDERS.join("/")}/`;
-    const response = await request<SeriesEpisodesResponse>(
-      `/anime/anivexa/episodes/${providersPath}${encodeURIComponent(id)}?map=false`,
-      30_000,
-    );
+    const episodesPath = preferredProvider
+      ? `/anime/anivexa/episodes/${preferredProvider}/${encodeURIComponent(id)}?map=false`
+      : `/anime/anivexa/episodes/${encodeURIComponent(id)}`;
+    const response = await request<SeriesEpisodesResponse>(episodesPath, 30_000);
     return normalizeProviders(response);
   });
 }

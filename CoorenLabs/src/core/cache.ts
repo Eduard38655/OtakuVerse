@@ -132,12 +132,41 @@ export const Cache = {
   ): Promise<{ data: T; cached: boolean }> {
     const hit = await Cache.getJson<T>(key);
     if (hit !== null) return { data: hit, cached: true };
+
+    const stale = memoryCache.get(key);
+    const staleData =
+      stale && stale.staleUntil > Date.now()
+        ? parseJson<T>(stale.value)
+        : null;
     const currentRequest = inFlight.get(key);
+    if (currentRequest && staleData !== null) {
+      return { data: staleData, cached: true };
+    }
     if (currentRequest) {
       return (await currentRequest) as { data: T; cached: boolean };
     }
 
-    const stale = memoryCache.get(key);
+    if (staleData !== null) {
+      const request = (async () => {
+        try {
+          const data = await producer();
+          if (data !== null && data !== undefined) {
+            await Cache.setJson(key, data, ttl);
+          }
+          return { data, cached: false };
+        } catch (error) {
+          Logger.warn(
+            `[Cache] Refresh failed for ${key}; serving stale data: ${(error as Error).message}`,
+          );
+          return { data: staleData, cached: true };
+        } finally {
+          inFlight.delete(key);
+        }
+      })();
+      inFlight.set(key, request);
+      return { data: staleData, cached: true };
+    }
+
     const request = (async () => {
       try {
         const data = await producer();
@@ -145,15 +174,6 @@ export const Cache = {
           await Cache.setJson(key, data, ttl);
         }
         return { data, cached: false };
-      } catch (error) {
-        if (stale && stale.staleUntil > Date.now()) {
-          const cachedData = parseJson<T>(stale.value);
-          if (cachedData !== null) {
-            Logger.warn(`[Cache] Serving stale data for ${key} after refresh failed`);
-            return { data: cachedData, cached: true };
-          }
-        }
-        throw error;
       } finally {
         inFlight.delete(key);
       }
