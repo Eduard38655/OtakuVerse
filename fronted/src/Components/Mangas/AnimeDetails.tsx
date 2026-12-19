@@ -311,8 +311,18 @@ function AnimeDetails() {
                 const versions = choice.candidates.filter(
                   (candidate) => candidate.episode.audio !== "raw",
                 );
+                const subtitledVersions = versions.filter(
+                  (candidate) => candidate.episode.audio === "sub",
+                );
                 const episodeCandidate =
-                  versions.find((candidate) => candidate.episode.audio === "sub") ??
+                  subtitledVersions.find(
+                    (candidate) => candidate.provider === "animegg",
+                  ) ??
+                  subtitledVersions.find(
+                    (candidate) => candidate.provider === "reanime",
+                  ) ??
+                  subtitledVersions[0] ??
+                  versions.find((candidate) => candidate.provider === "animegg") ??
                   versions[0] ??
                   null;
                 if (!episodeCandidate) return null;

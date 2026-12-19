@@ -1,4 +1,5 @@
 import type {
+    SeriesEpisode,
     SeriesEpisodeProvider,
     SeriesEpisodeProviderName,
     SeriesEpisodesResponse,
@@ -340,10 +341,75 @@ export async function getChapters(
 export async function getEpisodePreview(
   id: number | string,
 ): Promise<SeriesEpisodeProvider[]> {
-  const response = await request<SeriesEpisodesResponse>(
-    `/anime/anivexa/episodes/preview/${encodeURIComponent(id)}`,
-  );
-  return normalizeEpisodeProviders(response);
+  try {
+    const response = await request<SeriesEpisodesResponse>(
+      `/anime/anivexa/episodes/preview/${encodeURIComponent(id)}`,
+    );
+    const preview = trimLatestEpisodes(normalizeEpisodeProviders(response));
+    if (preview.length > 0) return preview;
+    throw new Error("The preview endpoint returned no playable episodes.");
+  } catch (previewCause) {
+    const providerErrors: unknown[] = [];
+    for (const providerName of ["animegg", "reanime"] as const) {
+      try {
+        const providers = await getChapters(id, providerName);
+        const preview = trimLatestEpisodes(providers);
+        if (preview.length > 0) return preview;
+        providerErrors.push(
+          new Error(`${providerName} returned no playable episodes.`),
+        );
+      } catch (cause) {
+        providerErrors.push(cause);
+      }
+    }
+
+    try {
+      const providers = await getChapters(id);
+      const preview = trimLatestEpisodes(providers);
+      if (preview.length > 0) return preview;
+      throw new Error("No providers returned playable episodes.", {
+        cause: previewCause,
+      });
+    } catch (fallbackCause) {
+      throw new Error(
+        `Episode preview failed (${describeRequestFailure(previewCause)}); provider fallback failed (${providerErrors.map(describeRequestFailure).join("; ")}); full fallback failed (${describeRequestFailure(fallbackCause)}).`,
+        { cause: fallbackCause },
+      );
+    }
+  }
+}
+
+function describeRequestFailure(cause: unknown) {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+function trimLatestEpisodes(
+  providers: SeriesEpisodeProvider[],
+): SeriesEpisodeProvider[] {
+  const latest = (episodes: SeriesEpisode[] = []) =>
+    [...episodes]
+      .sort((first, second) => {
+        const firstDate = first.airDate ? Date.parse(first.airDate) : Number.NaN;
+        const secondDate = second.airDate ? Date.parse(second.airDate) : Number.NaN;
+        if (!Number.isNaN(firstDate) && !Number.isNaN(secondDate)) {
+          return secondDate - firstDate;
+        }
+        if (!Number.isNaN(firstDate)) return -1;
+        if (!Number.isNaN(secondDate)) return 1;
+        return second.number - first.number;
+      })
+      .slice(0, 3);
+
+  return providers.flatMap((provider) => {
+    const episodes = {
+      sub: latest(provider.episodes?.sub),
+      dub: latest(provider.episodes?.dub),
+      raw: latest(provider.episodes?.raw),
+    };
+    return Object.values(episodes).some((list) => list.length > 0)
+      ? [{ ...provider, episodes }]
+      : [];
+  });
 }
 
 export async function getAnimelokStream(
