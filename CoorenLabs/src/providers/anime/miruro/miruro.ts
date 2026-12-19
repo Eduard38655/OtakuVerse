@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Cache } from "../../../core/cache";
 import { Logger } from "../../../core/logger";
 import { type ProxyHeaders, proxyUrl } from "../../../core/proxy";
@@ -8,6 +9,8 @@ import { MEDIA_FULL_FIELDS, MEDIA_LIST_FIELDS, decodeCatalog } from "./utils";
 const ANILIST_URL = "https://graphql.anilist.co";
 const CATALOG_URL = `${MIRURO_URL}/api/v1`;
 const CATALOG_ATTEMPTS = 3;
+const ANILIST_CACHE_TTL = 5 * 60;
+const ANIZIP_CACHE_TTL = 24 * 60 * 60;
 const LOOKUP_TTL = 7 * 24 * 3600;
 
 const HEADERS = {
@@ -61,10 +64,17 @@ type Playback = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const aniZip = (anilistId: string | number) =>
-  fetchWithRetry(`https://api.ani.zip/mappings?anilist_id=${anilistId}`)
-    .then((res) => res.json())
-    .catch(() => null);
+const aniZip = async (anilistId: string | number) => {
+  const { data } = await Cache.remember(
+    `miruro:anizip:${anilistId}`,
+    ANIZIP_CACHE_TTL,
+    () =>
+      fetchWithRetry(`https://api.ani.zip/mappings?anilist_id=${anilistId}`)
+        .then((res) => res.json())
+        .catch(() => null),
+  );
+  return data;
+};
 
 function withArtwork(media: any, mappings: unknown) {
   const { banner, logo } = extractAniZipImages(mappings);
@@ -140,14 +150,20 @@ export function invalidFilter(params: Record<string, string | undefined>) {
 
 export class Miruro {
   private static async anilistQuery(query: string, variables?: Record<string, unknown>) {
-    const res = await fetch(ANILIST_URL, {
-      method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ query, variables }),
+    const key = `miruro:anilist:${createHash("sha256")
+      .update(JSON.stringify([query, variables]))
+      .digest("hex")}`;
+    const { data } = await Cache.remember(key, ANILIST_CACHE_TTL, async () => {
+      const res = await fetch(ANILIST_URL, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables }),
+      });
+      if (!res.ok) throw new Error(`AniList query failed: HTTP ${res.status}`);
+      const json = await res.json();
+      return json.data || {};
     });
-    if (!res.ok) throw new Error(`AniList query failed: HTTP ${res.status}`);
-    const json = await res.json();
-    return json.data || {};
+    return data;
   }
 
   private static async lookup(anilistId: string | number): Promise<CatalogEntry | null> {

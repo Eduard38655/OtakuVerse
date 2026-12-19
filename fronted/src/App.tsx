@@ -14,15 +14,15 @@ import { AdultAccessProvider, AdultRouteGuard } from "./Components/Commun/AdultA
 import { SkeletonBlock } from "./Components/Commun/LoadingSkeleton";
 import SearchBar from "./Components/Commun/SearchBar";
 import Seo from "./Components/Commun/Seo";
-import AdultCatalog from "./Components/Mangas/AdultCatalog";
-import AnimesDetails from "./Components/Mangas/AnimeDetails";
-import MangaFormatCatalog from "./Components/Mangas/MangaFormatCatalog";
-import MangaFormatDetails from "./Components/Mangas/MangaFormatDetails";
-import ProfileDetails from "./Components/Mangas/Details";
-import HomePage from "./Components/Mangas/MainContent";
-import ReadChapter from "./Components/Mangas/ReadChapter";
-import Series from "./Components/Mangas/Series";
 
+const AdultCatalog = lazy(() => import("./Components/Mangas/AdultCatalog"));
+const AnimesDetails = lazy(() => import("./Components/Mangas/AnimeDetails"));
+const MangaFormatCatalog = lazy(() => import("./Components/Mangas/MangaFormatCatalog"));
+const MangaFormatDetails = lazy(() => import("./Components/Mangas/MangaFormatDetails"));
+const ProfileDetails = lazy(() => import("./Components/Mangas/Details"));
+const HomePage = lazy(() => import("./Components/Mangas/MainContent"));
+const ReadChapter = lazy(() => import("./Components/Mangas/ReadChapter"));
+const Series = lazy(() => import("./Components/Mangas/Series"));
 const EpisodePlayer = lazy(() => import("./Components/Mangas/EpisodePlayer"));
 
 function NoIndexPage({
@@ -85,89 +85,89 @@ function App() {
         v7_relativeSplatPath: true,
       }}
     >
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/animes" replace />} />
-          <Route path="/anime" element={<Navigate to="/animes" replace />} />
-          <Route
-            path="/adulto"
-            element={
-              <NoIndexPage titleKey="seoAdultTitle">
-                <AdultCatalog />
-              </NoIndexPage>
-            }
-          />
-          <Route
-            path="/webtoons"
-            element={<MangaFormatCatalog category="webtoons" />}
-          />
-          <Route
-            path="/novelas"
-            element={<MangaFormatCatalog category="lightNovels" />}
-          />
-          <Route
-            path="/novelas/:id"
-            element={<MangaFormatDetails category="lightNovels" />}
-          />
-          <Route
-            path="/webtoons/:id"
-            element={<MangaFormatDetails category="webtoons" />}
-          />
-          <Route
-            path="/animes/:title/series/:id/episode/:provider/:audio/:episode"
-            element={
-              <NoIndexPage titleKey="seoEpisodeTitle">
-                <Suspense
-                  fallback={
-                    <main className="page-shell">
-                      <SkeletonBlock className="episode-video-skeleton" />
-                    </main>
-                  }
-                >
-                  <EpisodePlayer />
-                </Suspense>
-              </NoIndexPage>
-            }
-          />
-          <Route path="/manga" element={<HomePage type="manga" />} />
-          <Route path="/manhwa" element={<HomePage type="manhwa" />} />
-          <Route path="/manhua" element={<HomePage type="manhua" />} />
-          <Route path="/comics" element={<HomePage type="comics" />} />
-          <Route
-            path=":nombre/details/:id"
-            element={
-              <AdultRouteGuard>
-                <ProfileDetails />
-              </AdultRouteGuard>
-            }
-          />
-          <Route
-            path=":nombre/read/:id/:chapter"
-            element={
-              <AdultRouteGuard>
-                <NoIndexPage titleKey="seoReaderTitle">
-                  <ReadChapter />
+      <Suspense
+        fallback={
+          <main className="page-shell">
+            <SkeletonBlock className="episode-video-skeleton" />
+          </main>
+        }
+      >
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<Navigate to="/animes" replace />} />
+            <Route path="/anime" element={<Navigate to="/animes" replace />} />
+            <Route
+              path="/adulto"
+              element={
+                <NoIndexPage titleKey="seoAdultTitle">
+                  <AdultCatalog />
                 </NoIndexPage>
-              </AdultRouteGuard>
-            }
-          />
-          <Route
-            path="/animes-de-accion"
-            element={<Series key="action" landing="action" />}
-          />
-          <Route
-            path="/animes-de-romance"
-            element={<Series key="romance" landing="romance" />}
-          />
-          <Route
-            path="/animes-de-temporada"
-            element={<Series key="season" landing="season" />}
-          />
-          <Route path="/animes" element={<Series />} />
-          <Route path="/animes/:title/series/:id" element={<AnimesDetails />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
+              }
+            />
+            <Route
+              path="/webtoons"
+              element={<MangaFormatCatalog category="webtoons" />}
+            />
+            <Route
+              path="/novelas"
+              element={<MangaFormatCatalog category="lightNovels" />}
+            />
+            <Route
+              path="/novelas/:id"
+              element={<MangaFormatDetails category="lightNovels" />}
+            />
+            <Route
+              path="/webtoons/:id"
+              element={<MangaFormatDetails category="webtoons" />}
+            />
+            <Route
+              path="/animes/:title/series/:id/episode/:provider/:audio/:episode"
+              element={
+                <NoIndexPage titleKey="seoEpisodeTitle">
+                  <EpisodePlayer />
+                </NoIndexPage>
+              }
+            />
+            <Route path="/manga" element={<HomePage type="manga" />} />
+            <Route path="/manhwa" element={<HomePage type="manhwa" />} />
+            <Route path="/manhua" element={<HomePage type="manhua" />} />
+            <Route path="/comics" element={<HomePage type="comics" />} />
+            <Route
+              path=":nombre/details/:id"
+              element={
+                <AdultRouteGuard>
+                  <ProfileDetails />
+                </AdultRouteGuard>
+              }
+            />
+            <Route
+              path=":nombre/read/:id/:chapter"
+              element={
+                <AdultRouteGuard>
+                  <NoIndexPage titleKey="seoReaderTitle">
+                    <ReadChapter />
+                  </NoIndexPage>
+                </AdultRouteGuard>
+              }
+            />
+            <Route
+              path="/animes-de-accion"
+              element={<Series key="action" landing="action" />}
+            />
+            <Route
+              path="/animes-de-romance"
+              element={<Series key="romance" landing="romance" />}
+            />
+            <Route
+              path="/animes-de-temporada"
+              element={<Series key="season" landing="season" />}
+            />
+            <Route path="/animes" element={<Series />} />
+            <Route path="/animes/:title/series/:id" element={<AnimesDetails />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
