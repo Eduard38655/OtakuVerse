@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { getEpisodePreview } from "../../api/series.api";
 import type {
   SeriesEpisodeAudio,
   SeriesEpisode,
+  SeriesEpisodeProvider,
   SeriesEpisodeProviderName,
 } from "../../interfaces/Series.interface";
 import { useSeriesStore } from "../../store/useSeries.store";
@@ -41,6 +43,10 @@ function AnimeDetails() {
     seriesId: string | null;
     page: number;
   }>({ seriesId: null, page: 1 });
+  const [episodePreview, setEpisodePreview] = useState<{
+    seriesId: string;
+    providers: SeriesEpisodeProvider[];
+  } | null>(null);
   const episodePage =
     episodePagination.seriesId === (id ?? null)
       ? episodePagination.page
@@ -48,7 +54,7 @@ function AnimeDetails() {
   const loadSeries = useSeriesStore((state) => state.getSeriesDetails);
   const loadEpisodes = useSeriesStore((state) => state.getChapters);
   const selectedSeries = useSeriesStore((state) => state.selectedSeries);
-  const episodeProviders = useSeriesStore((state) => state.episodeProviders);
+  const fullEpisodeProviders = useSeriesStore((state) => state.episodeProviders);
   const episodesLoading = useSeriesStore((state) => state.episodesLoading);
   const episodesError = useSeriesStore((state) => state.episodesError);
   const loading = useSeriesStore((state) => state.loading);
@@ -64,10 +70,20 @@ function AnimeDetails() {
   }
 
   useEffect(() => {
-    if (id) {
-      void loadSeries(id);
-      void loadEpisodes(id);
-    }
+    if (!id) return;
+    let active = true;
+    void getEpisodePreview(id)
+      .then((providers) => {
+        if (active) setEpisodePreview({ seriesId: id, providers });
+      })
+      .catch((cause: unknown) => {
+        console.warn("Could not load the quick episode preview.", cause);
+      });
+    void loadSeries(id);
+    void loadEpisodes(id);
+    return () => {
+      active = false;
+    };
   }, [id, loadEpisodes, loadSeries]);
 
   if (loading || (!selectedSeries && !error)) {
@@ -143,6 +159,16 @@ function AnimeDetails() {
       : "",
   ].filter(Boolean);
   const seoDescription = description || seoFacts.join(" · ");
+  const hasFullEpisodeData = fullEpisodeProviders.some((provider) =>
+    audioTypes.some((audio) => (provider.episodes?.[audio]?.length ?? 0) > 0),
+  );
+  const matchingPreview =
+    episodePreview && episodePreview.seriesId === id
+      ? episodePreview.providers
+      : [];
+  const episodeProviders = hasFullEpisodeData
+    ? fullEpisodeProviders
+    : matchingPreview;
   const availableProviders = episodeProviders.filter((provider) =>
     audioTypes.some((audio) => (provider.episodes?.[audio]?.length ?? 0) > 0),
   );
@@ -271,12 +297,15 @@ function AnimeDetails() {
 
       <section id="episode-list">
         <h2>{t("episodes")}</h2>
-        {episodesLoading ? (
+        {episodesLoading && episodeChoices.length === 0 ? (
           <ChapterListSkeleton count={5} />
-        ) : episodesError ? (
+        ) : episodesError && episodeChoices.length === 0 ? (
           <p role="status">{t("catalogUnavailable")}</p>
         ) : episodeChoices.length > 0 ? (
           <>
+            {episodesLoading && (
+              <p role="status">{t("loadingChapters")}</p>
+            )}
             <ol className="anime-episode-grid">
               {visibleEpisodeChoices.map((choice) => {
                 const versions = choice.candidates.filter(

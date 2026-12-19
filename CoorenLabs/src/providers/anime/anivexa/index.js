@@ -1,7 +1,11 @@
 import { Logger } from "../../../core/logger";
 import { getMedia } from "./core/anilist.js";
 import { cached, isFresh, mapTtl, read, write } from "./core/cache.js";
-import { getEpisodesResponse, getFilteredEpisodesResponse } from "./core/episode-cache.js";
+import {
+  getEpisodePreviewResponse,
+  getEpisodesResponse,
+  getFilteredEpisodesResponse,
+} from "./core/episode-cache.js";
 import { mapAnimeIds } from "./core/mapper.js";
 import { flixcloudHls } from "./extractors/flixcloud-hls.js";
 import { stream as dhiveStream } from "./providers/2dhive.js";
@@ -15,6 +19,7 @@ export { PROVIDER_NAMES };
 export const ROUTES = [
   "/map/:anilistId",
   "/episodes/:anilistId",
+  "/episodes/preview/:anilistId",
   "/episodes/:provider[/:provider...]/:anilistId?map=true|false",
   "/watch/:provider/:anilistId/sub|dub/:provider-:episode",
   "/stream/reanime/:anilistId/sub|dub/:episode",
@@ -104,6 +109,7 @@ async function watchRoute([, name, anilistId, audio, prefix, episode], context) 
 
 const ROUTE_HANDLERS = [
   [/^\/map\/(\d+)\/?$/, ([, id]) => mapRoute(id)],
+  [/^\/episodes\/preview\/(\d+)\/?$/, async ([, id]) => json(await getEpisodePreviewResponse(id))],
   [/^\/episodes\/(\d+)\/?$/, async ([, id]) => json(await getEpisodesResponse(id))],
   [
     /^\/episodes\/((?:[\w-]+\/)+)(\d+)\/?$/i,

@@ -6,12 +6,19 @@ interface CacheEntry<T> {
 
 const requestCache = new Map<string, CacheEntry<unknown>>();
 const MAX_ACTIVE_REQUESTS = 6;
-const RETRY_LIMIT = 2;
+const RETRY_LIMIT = 1;
 const STALE_TTL = 15 * 60 * 1000;
 const BASE_RETRY_DELAY = 400;
 
 let activeRequests = 0;
-const requestQueue: (() => void)[] = [];
+interface QueuedRequest {
+  signal: AbortSignal;
+  resolve: () => void;
+  reject: (cause: unknown) => void;
+  onAbort: () => void;
+}
+
+const requestQueue: QueuedRequest[] = [];
 
 export class RequestError extends Error {
   readonly status?: number;
@@ -29,7 +36,9 @@ function isTransientError(cause: unknown) {
   return (
     !(cause instanceof RequestError) ||
     cause.status === 429 ||
-    (cause.status !== undefined && cause.status >= 500)
+    (cause.status !== undefined &&
+      cause.status >= 500 &&
+      cause.status !== 502)
   );
 }
 
@@ -48,16 +57,43 @@ function wait(milliseconds: number) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-async function withRequestSlot<T>(load: () => Promise<T>): Promise<T> {
+async function withRequestSlot<T>(
+  load: () => Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
   if (activeRequests >= MAX_ACTIVE_REQUESTS) {
-    await new Promise<void>((resolve) => requestQueue.push(resolve));
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = () => {
+        const index = requestQueue.indexOf(waiter);
+        if (index >= 0) requestQueue.splice(index, 1);
+        waiter.reject(signal.reason);
+      };
+      const waiter: QueuedRequest = {
+        signal,
+        resolve: () => {
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        },
+        reject: (cause) => {
+          signal.removeEventListener("abort", onAbort);
+          reject(cause);
+        },
+        onAbort,
+      };
+      requestQueue.push(waiter);
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    });
   }
+  if (signal.aborted) throw signal.reason;
+
   activeRequests += 1;
   try {
     return await load();
   } finally {
     activeRequests -= 1;
-    requestQueue.shift()?.();
+    const next = requestQueue.shift();
+    if (next) next.resolve();
   }
 }
 
@@ -67,12 +103,14 @@ async function fetchJsonWithRetry<T>(
 ): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     let response: Response;
+    const signal = AbortSignal.timeout(timeoutMs);
     try {
-      response = await withRequestSlot(() =>
-        fetch(url, { signal: AbortSignal.timeout(timeoutMs) }),
+      response = await withRequestSlot(
+        () => fetch(url, { signal }),
+        signal,
       );
     } catch (cause) {
-      if (attempt >= RETRY_LIMIT) throw cause;
+      if (signal.aborted || attempt >= RETRY_LIMIT) throw cause;
       await wait(BASE_RETRY_DELAY * 2 ** attempt);
       continue;
     }

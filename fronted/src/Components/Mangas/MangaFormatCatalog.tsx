@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -13,7 +13,7 @@ import type { MangaChapter } from "../../interfaces/manga.interface";
 import type { ComingSoonMedia } from "../../interfaces/Series.interface";
 import Carousel from "../Commun/Carousel";
 import ComingSoonSection from "../Commun/ComingSoonSection";
-import { MediaGridSkeleton } from "../Commun/LoadingSkeleton";
+import { MediaGridSkeleton, SkeletonBlock } from "../Commun/LoadingSkeleton";
 import MediaCard from "../Commun/MediaCard";
 import Seo from "../Commun/Seo";
 
@@ -33,6 +33,119 @@ const emptyCatalog: CatalogData = {
   recommended: [],
   recent: [],
 };
+
+function MangaFormatChapterPreview({
+  item,
+  category,
+}: {
+  item: ComingSoonMedia;
+  category: CatalogCategory;
+}) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(
+    () => !("IntersectionObserver" in window),
+  );
+  const [chapters, setChapters] = useState<MangaChapter[] | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || visible) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    const normalize = (value: string) =>
+      value
+        .normalize("NFKD")
+        .replace(/[^\w\s]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLocaleLowerCase();
+
+    async function load() {
+      try {
+        const matches = await searchMangas(item.title, 1, 10);
+        const normalized = normalize(item.title);
+        const match =
+          matches.find((manga) => normalize(manga.title) === normalized) ??
+          matches.find((manga) => {
+            const candidate = normalize(manga.title);
+            return candidate.includes(normalized) || normalized.includes(candidate);
+          });
+        const result = match
+          ? await getLatestChapters(match._id, 3, "all", true, item.title)
+          : [];
+        if (active) setChapters(result);
+      } catch {
+        if (active) setError(true);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [item.title, visible]);
+
+  return (
+    <section className="media-card__publications" ref={ref}>
+      <h4>{t("chapters")}</h4>
+      {!visible && <SkeletonBlock className="publication-skeleton" />}
+      {visible && chapters === null && !error && (
+        <SkeletonBlock className="publication-skeleton" />
+      )}
+      {error && <p role="status">{t("catalogUnavailable")}</p>}
+      {chapters && chapters.length > 0 && (
+        <ul>
+          {chapters.map((chapter, index) => {
+            const translation =
+              chapter.translations.find((value) =>
+                value.language?.toLowerCase().startsWith("es"),
+              ) ?? chapter.translations[0];
+            if (!translation) return null;
+            const number = chapter.number ?? chapter.title ?? index + 1;
+            const params = new URLSearchParams({
+              type: category === "webtoons" ? "manhwa" : "manga",
+              lang: translation.language ?? "en",
+              chaptersPage: "1",
+            });
+            if (translation.provider) {
+              params.set("provider", translation.provider);
+              params.set("mangaId", translation.mangaId ?? "");
+            }
+            return (
+              <li key={`${translation.id_chapter}-${index}`}>
+                <Link
+                  className="media-card__chapter-link"
+                  to={`/${encodeURIComponent(item.title)}/read/${encodeURIComponent(translation.id_chapter)}/${encodeURIComponent(String(number))}?${params}`}
+                >
+                  <span className="media-card__chapter-chevron" aria-hidden="true">»</span>
+                  <span className="media-card__chapter-title">
+                    {t("chapter", { number })}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function MangaFormatCatalog({ category }: { category: CatalogCategory }) {
   const { t, i18n } = useTranslation();
@@ -55,7 +168,6 @@ function MangaFormatCatalog({ category }: { category: CatalogCategory }) {
   const [minimumScore, setMinimumScore] = useState("");
   const [sortOrder, setSortOrder] = useState("popular");
   const [page, setPage] = useState(1);
-  const [chapterMap, setChapterMap] = useState<Record<number, MangaChapter[]>>({});
   const categoryLabel = t(category);
 
   useEffect(() => {
@@ -100,44 +212,6 @@ function MangaFormatCatalog({ category }: { category: CatalogCategory }) {
   }, [sections.popular, sections.recent, sections.recommended]);
   const recent =
     sections.recent.length > 0 ? sections.recent : sections.popular;
-
-  useEffect(() => {
-    let active = true;
-    const items = recent.slice(0, 30);
-    if (items.length === 0) return () => {
-      active = false;
-    };
-
-    const normalizeTitle = (value: string) =>
-      value.normalize("NFKD").replace(/[^\w\s]/g, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
-
-    Promise.all(
-      items.map(async (item) => {
-        try {
-          const matches = await searchMangas(item.title, 1, 10);
-          const normalized = normalizeTitle(item.title);
-          const match =
-            matches.find((manga) => normalizeTitle(manga.title) === normalized) ??
-            matches.find((manga) => {
-              const candidate = normalizeTitle(manga.title);
-              return candidate.includes(normalized) || normalized.includes(candidate);
-            });
-          if (!match) return [item.id, []] as const;
-          const chapters = await getLatestChapters(match._id, 3, "all");
-          return [item.id, chapters] as const;
-        } catch {
-          return [item.id, []] as const;
-        }
-      }),
-    ).then((entries) => {
-      if (!active) return;
-      setChapterMap(Object.fromEntries(entries));
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [recent]);
 
   const catalog = useMemo(() => {
     const seen = new Set<number>();
@@ -206,35 +280,6 @@ function MangaFormatCatalog({ category }: { category: CatalogCategory }) {
     item: ComingSoonMedia,
     horizontal = false,
   ) => {
-    const chapters = chapterMap[item.id] ?? [];
-    const chapterChildren =
-      horizontal && chapters.length > 0 ? (
-        <ul className="media-card__publications">
-          {chapters.map((chapter, index) => {
-            const translation =
-              chapter.translations.find((value) =>
-                value.language?.toLowerCase().startsWith("es"),
-              ) ?? chapter.translations[0];
-            if (!translation) return null;
-            const chapterNumber =
-              chapter.number ?? chapter.title ?? index + 1;
-            return (
-              <li key={`${chapter.number ?? "chapter"}-${index}`}>
-                <Link
-                  className="media-card__chapter-link"
-                  to={`/${encodeURIComponent(item.title)}/read/${encodeURIComponent(translation.id_chapter)}/${encodeURIComponent(String(chapterNumber))}?type=${category === "webtoons" ? "manhwa" : "manga"}&lang=${encodeURIComponent(translation.language ?? "en")}&chaptersPage=1`}
-                >
-                  <span className="media-card__chapter-chevron" aria-hidden="true">»</span>
-                  <span className="media-card__chapter-title">
-                    {t("chapter", { number: chapterNumber })}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null;
-
     return (
       <MediaCard
         key={item.id}
@@ -244,7 +289,9 @@ function MangaFormatCatalog({ category }: { category: CatalogCategory }) {
         posterOnly={!horizontal}
         to={`/${category === "webtoons" ? "webtoons" : "novelas"}/${item.id}`}
       >
-        {chapterChildren}
+        {horizontal && (
+          <MangaFormatChapterPreview item={item} category={category} />
+        )}
       </MediaCard>
     );
   };

@@ -296,7 +296,7 @@ export class Miruro {
     allowAll: boolean,
   ) {
     try {
-      const filters = `${status ? `, status: ${status}` : ""}${allowAll ? "" : ', countryOfOrigin: "JP"'}`;
+      const filters = `${status ? `, status: ${status}` : ""}${allowAll ? "" : ", countryOfOrigin: JP"}`;
       const data = await this.anilistQuery(
         `query ($page: Int, $perPage: Int) {
           Page(page: $page, perPage: $perPage) {
@@ -339,7 +339,7 @@ export class Miruro {
       const data = await this.anilistQuery(
         `query {
           Page(page: 1, perPage: 10) {
-            media(sort: [TRENDING_DESC, POPULARITY_DESC], type: ANIME, format_not: MOVIE${allowAll ? "" : ', countryOfOrigin: "JP"'}, isAdult: false) {
+            media(sort: [TRENDING_DESC, POPULARITY_DESC], type: ANIME, format_not: MOVIE${allowAll ? "" : ", countryOfOrigin: JP"}, isAdult: false) {
               ${MEDIA_LIST_FIELDS}
               description(asHtml: false)
             }

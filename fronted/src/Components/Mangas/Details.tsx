@@ -118,8 +118,15 @@ function ProfileDetails() {
     : categoryFromLanguage(manga?.originalLanguage);
   useEffect(() => {
     const slug = nombre ?? id;
-    if (slug) void mangaDetails(slug, "all", chapterPage);
-  }, [chapterPage, id, mangaDetails, nombre]);
+    if (slug) {
+      void mangaDetails(
+        slug,
+        "all",
+        chapterPage,
+        requestedCategory !== "adult",
+      );
+    }
+  }, [chapterPage, id, mangaDetails, nombre, requestedCategory]);
 
   function updateChapterFilters(next: { page: number }) {
     setSearchParams((current) => {

@@ -49,10 +49,12 @@ function MangaFormatDetails({ category }: { category: CatalogCategory }) {
     detail?: MangaFormatDetail;
     error?: string;
   } | null>(null);
-  const [linkedChapters, setLinkedChapters] = useState<MangaProviderChapter[]>([]);
-  const [chapterSourceErrors, setChapterSourceErrors] = useState<string[]>([]);
-  const [chaptersLoading, setChaptersLoading] = useState(false);
-  const [chaptersError, setChaptersError] = useState<string | null>(null);
+  const [chapterState, setChapterState] = useState<{
+    key: string;
+    chapters: MangaProviderChapter[];
+    sourceErrors: string[];
+    error: string | null;
+  } | null>(null);
   const language = i18n.resolvedLanguage ?? "en";
   const catalogPath = category === "webtoons" ? "/webtoons" : "/novelas";
   const currentResult = result && result.id === id ? result : null;
@@ -60,6 +62,13 @@ function MangaFormatDetails({ category }: { category: CatalogCategory }) {
   const detail = currentResult?.detail ?? null;
   const error = currentResult?.error ?? null;
   const synopsis = formatDescription(detail?.description);
+  const chapterKey = detail ? `${detail.id}:${language}` : null;
+  const currentChapterState =
+    chapterState?.key === chapterKey ? chapterState : null;
+  const linkedChapters = currentChapterState?.chapters ?? [];
+  const chapterSourceErrors = currentChapterState?.sourceErrors ?? [];
+  const chaptersLoading = Boolean(detail) && currentChapterState === null;
+  const chaptersError = currentChapterState?.error ?? null;
 
   useEffect(() => {
     let active = true;
@@ -88,21 +97,11 @@ function MangaFormatDetails({ category }: { category: CatalogCategory }) {
 
   useEffect(() => {
     let active = true;
-    if (!detail) {
-      setLinkedChapters([]);
-      setChapterSourceErrors([]);
-      setChaptersLoading(false);
-      setChaptersError(null);
-      return () => {
-        active = false;
-      };
-    }
-
+    if (!detail) return () => {
+      active = false;
+    };
     const currentDetail = detail;
-    setLinkedChapters([]);
-    setChapterSourceErrors([]);
-    setChaptersLoading(true);
-    setChaptersError(null);
+    const key = `${currentDetail.id}:${language}`;
 
     async function loadChapters() {
       try {
@@ -113,20 +112,31 @@ function MangaFormatDetails({ category }: { category: CatalogCategory }) {
         ], language);
         if (active) {
           if (result.allProvidersFailed) {
-            setChaptersError(result.errors.join("; "));
+            setChapterState({
+              key,
+              chapters: [],
+              sourceErrors: result.errors,
+              error: result.errors.join("; "),
+            });
           } else {
-            setLinkedChapters(result.chapters);
-            setChapterSourceErrors(result.errors);
+            setChapterState({
+              key,
+              chapters: result.chapters,
+              sourceErrors: result.errors,
+              error: null,
+            });
           }
         }
       } catch (cause: unknown) {
         if (active) {
-          setChaptersError(
-            cause instanceof Error ? cause.message : t("catalogUnavailable"),
-          );
+          setChapterState({
+            key,
+            chapters: [],
+            sourceErrors: [],
+            error:
+              cause instanceof Error ? cause.message : t("catalogUnavailable"),
+          });
         }
-      } finally {
-        if (active) setChaptersLoading(false);
       }
     }
 

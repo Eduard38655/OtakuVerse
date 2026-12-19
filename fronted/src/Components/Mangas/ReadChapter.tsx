@@ -240,7 +240,13 @@ function ReadChapter() {
           }
           return;
         }
-        const manga = await getMangaDetails(mangaId, "all", chapterPage, 30);
+        const manga = await getMangaDetails(
+          mangaId,
+          "all",
+          chapterPage,
+          30,
+          category !== "adult",
+        );
         if (active) {
           const isAllowed =
             category === "adult"
@@ -399,6 +405,7 @@ function ReadChapter() {
           "all",
           targetPage,
           30,
+          category !== "adult",
         );
         const options = makeChapterOptions(manga.chapters.all_chapters);
         const option =

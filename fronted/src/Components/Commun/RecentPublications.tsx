@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { getLatestChapters, type MangaCategory } from "../../api/manga.api";
-import { getChapters } from "../../api/series.api";
+import { getEpisodePreview } from "../../api/series.api";
 import type {
   MangaChapter,
   MangaTranslation,
@@ -119,7 +119,7 @@ export function RecentMangaPublications({
   useEffect(() => {
     if (!visible) return;
     let active = true;
-    getLatestChapters(mangaId, 3)
+    getLatestChapters(mangaId, 3, "all", category !== "adult", title)
       .then((result) => {
         if (active) {
           const ordered = result
@@ -167,7 +167,7 @@ export function RecentMangaPublications({
     return () => {
       active = false;
     };
-  }, [language, mangaId, onLanguagesAvailable, t, visible]);
+  }, [category, language, mangaId, onLanguagesAvailable, t, title, visible]);
 
   return (
     <section className="media-card__publications media-card__publications--manga" ref={ref}>
@@ -299,7 +299,7 @@ export function RecentSeriesPublications({
   useEffect(() => {
     if (!visible) return;
     let active = true;
-    getChapters(seriesId)
+    getEpisodePreview(seriesId)
       .then((providers) => {
         if (active) {
           const audioTypes = [

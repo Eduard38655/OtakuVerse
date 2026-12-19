@@ -158,6 +158,13 @@ function normalizeSeriesDetail(raw: RawSeriesDetail): SeriesDetail {
   return { ...raw, relations, recommendations };
 }
 
+function normalizeEpisodeProviders(response: SeriesEpisodesResponse) {
+  return EPISODE_PROVIDERS.flatMap((name) => {
+    const provider = response[name];
+    return provider ? [{ name, ...provider }] : [];
+  });
+}
+
 async function request<T>(
   path: string,
   timeoutMs = 15_000,
@@ -322,17 +329,21 @@ export async function getChapters(
 ): Promise<SeriesEpisodeProvider[]> {
   const cacheKey = `${id}:${preferredProvider ?? "fast"}`;
   return cachedRequest(episodeCache, cacheKey, async () => {
-    const normalizeProviders = (response: SeriesEpisodesResponse) =>
-      EPISODE_PROVIDERS.flatMap((name) => {
-        const provider = response[name];
-        return provider ? [{ name, ...provider }] : [];
-      });
     const episodesPath = preferredProvider
       ? `/anime/anivexa/episodes/${preferredProvider}/${encodeURIComponent(id)}?map=false`
       : `/anime/anivexa/episodes/${encodeURIComponent(id)}`;
     const response = await request<SeriesEpisodesResponse>(episodesPath, 30_000);
-    return normalizeProviders(response);
+    return normalizeEpisodeProviders(response);
   });
+}
+
+export async function getEpisodePreview(
+  id: number | string,
+): Promise<SeriesEpisodeProvider[]> {
+  const response = await request<SeriesEpisodesResponse>(
+    `/anime/anivexa/episodes/preview/${encodeURIComponent(id)}`,
+  );
+  return normalizeEpisodeProviders(response);
 }
 
 export async function getAnimelokStream(

@@ -29,7 +29,12 @@ interface MangaStoreState {
 
   
   mangaPaginados: (query: string, page?: number, pageSize?: number, tipo?: MangaCategory) => Promise<void>;
-  mangaDetails: (slug: string, language?: string, page?: number) => Promise<void>;
+  mangaDetails: (
+    slug: string,
+    language?: string,
+    page?: number,
+    allowFallback?: boolean,
+  ) => Promise<void>;
   homeMangas: (limit?: number, tipo?: MangaCategory) => Promise<void>;
   loadChapter: (
     chapterId: string,
@@ -83,7 +88,7 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
     }
   },
 
-  mangaDetails: async (slug, language = "en", page = 1) => {
+  mangaDetails: async (slug, language = "en", page = 1, allowFallback = true) => {
     set({
       loading: true,
       error: null,
@@ -92,7 +97,13 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
       selectedChapter: null,
     });
     try {
-      const manga = await getMangaDetails(slug, language, page, 30);
+      const manga = await getMangaDetails(
+        slug,
+        language,
+        page,
+        30,
+        allowFallback,
+      );
       set({
         selectedManga: manga,
         mangaChapterList: manga.chapters.all_chapters,
@@ -125,7 +136,13 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
       recommendationsError: null,
     });
     try {
-      const currentManga = await getMangaDetails(slug, language);
+      const currentManga = await getMangaDetails(
+        slug,
+        language,
+        1,
+        30,
+        tipo !== "adult",
+      );
       const candidates =
         tipo === "adult"
           ? await getAdultMangas(

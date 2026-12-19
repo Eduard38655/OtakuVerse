@@ -38,6 +38,38 @@ interface MangaList {
   };
 }
 
+interface AllMangaCard {
+  id: string;
+  title: string;
+  englishTitle?: string;
+  nativeTitle?: string;
+  cover?: string | null;
+  score?: number | null;
+  availableChapters?: { sub?: number; raw?: number };
+  genres?: string[];
+}
+
+interface AllMangaList {
+  provider: string;
+  total: number;
+  page: number;
+  results: AllMangaCard[];
+}
+
+interface AllMangaDetail {
+  id: string;
+  title: string;
+  englishTitle?: string;
+  nativeTitle?: string;
+  cover?: string;
+  description?: string;
+  genres?: { genre: string; slug: string }[];
+  authors?: { author: string; slug: string }[];
+  status?: string;
+  totalChapters?: number;
+  chapterList?: { id: string; number?: number; title?: string; lang?: string }[];
+}
+
 export type MangaCategory = "manga" | "manhwa" | "manhua" | "comics";
 export type AdultMangaCategory = MangaCategory | "all";
 
@@ -63,11 +95,159 @@ function uniqueMangas(mangas: Manga[]) {
   return [...new Map(mangas.map((manga) => [manga._id, manga])).values()];
 }
 
+function isAllMangaAdult(title: string, genres: string[] = []) {
+  const restricted = /(?:\b(?:adult|hentai|ecchi|erotic|porn|nsfw|smut|lewd|uncensored|futanari|paizuri|doujin(?:shi)?)\b|18\+)/i;
+  return restricted.test(title) || genres.some((genre) => restricted.test(genre));
+}
+
 function belongsToCategory(manga: Manga, type?: MangaCategory) {
   return (
     !type ||
     categoryLanguages[type].includes(manga.originalLanguage?.toLowerCase() ?? "")
   );
+}
+
+function allMangaCardToManga(card: AllMangaCard): Manga {
+  const id = `allmanga-${card.id}`;
+  return {
+    _id: id,
+    slug: id,
+    title: card.englishTitle || card.title,
+    thumbnail: card.cover ?? undefined,
+    stars: card.score ?? undefined,
+    originalLanguage: undefined,
+    title_alter: [card.title, card.nativeTitle].filter(
+      (title): title is string => Boolean(title && title !== card.englishTitle),
+    ),
+    is18plus: isAllMangaAdult(
+      `${card.title} ${card.englishTitle ?? ""}`,
+      card.genres,
+    ),
+  };
+}
+
+function allMangaDetailToMangaDetail(
+  detail: AllMangaDetail,
+  page: number,
+  limit: number,
+): MangaDetail {
+  const allChapters = (detail.chapterList ?? [])
+    .map((chapter) => ({
+      number: chapter.number,
+      title: chapter.title,
+      translations: [
+        {
+          id_chapter: chapter.id,
+          language: chapter.lang,
+          provider: "allmanga" as const,
+          mangaId: detail.id,
+        },
+      ],
+    }))
+    .sort(
+      (first, second) =>
+        Number(second.number ?? 0) - Number(first.number ?? 0),
+    );
+  const total = detail.totalChapters ?? allChapters.length;
+  const id = `allmanga-${detail.id}`;
+  return {
+    _id: id,
+    slug: id,
+    title: detail.englishTitle || detail.title,
+    thumbnail: detail.cover,
+    description: detail.description,
+    status: detail.status,
+    originalLanguage: undefined,
+    title_alter: [detail.title, detail.nativeTitle].filter(
+      (title): title is string => Boolean(title && title !== detail.englishTitle),
+    ),
+    genres: (detail.genres ?? []).map((genre) => ({
+      id_tags: genre.slug,
+      name: genre.genre,
+      tag: genre.genre,
+      group: "genre",
+    })),
+    authors: (detail.authors ?? []).map((author) => ({
+      authors: author.author,
+      id_authors: author.slug,
+    })),
+    is18plus: isAllMangaAdult(
+      `${detail.title} ${detail.englishTitle ?? ""}`,
+      (detail.genres ?? []).map((genre) => genre.genre),
+    ),
+    chapters: {
+      total_chapters: total,
+      page,
+      per_page: limit,
+      total_pages: Math.max(1, Math.ceil(total / limit)),
+      all_chapters: allChapters.slice((page - 1) * limit, page * limit),
+    },
+  };
+}
+
+function describeFailure(cause: unknown) {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+async function getAllMangaLatest(page: number, limit: number) {
+  const result = await request<AllMangaList>(
+    `/manga/allmanga/latest?page=${page}`,
+  );
+  return {
+    mangas: result.results
+      .map(allMangaCardToManga)
+      .filter(isGeneralTitle)
+      .slice(0, limit),
+    total: result.total,
+  };
+}
+
+async function searchAllManga(query: string, page: number, limit: number) {
+  const params = new URLSearchParams({ q: query, page: String(page) });
+  const result = await request<AllMangaList>(
+    `/manga/allmanga/search?${params}`,
+  );
+  return result.results
+    .map(allMangaCardToManga)
+    .filter(isGeneralTitle)
+    .slice(0, limit);
+}
+
+async function getAllMangaDetail(
+  slug: string,
+  page: number,
+  limit: number,
+): Promise<MangaDetail> {
+  const directId = /^allmanga-(.+)$/.exec(slug)?.[1];
+  let mangaId = directId;
+  if (!mangaId) {
+    const query = slug
+      .replace(/-[a-f\d]{24}$/i, "")
+      .replace(/[-_]+/g, " ")
+      .trim();
+    const matches = await request<AllMangaList>(
+      `/manga/allmanga/search?${new URLSearchParams({ q: query, page: "1" })}`,
+    );
+    const normalized = normalizeMangaTitle(query);
+    mangaId = matches.results.find(
+      (item) =>
+        !isAllMangaAdult(
+          `${item.title} ${item.englishTitle ?? ""}`,
+          item.genres,
+        ) &&
+        [item.title, item.englishTitle, item.nativeTitle].some(
+          (title) => title && normalizeMangaTitle(title) === normalized,
+        ),
+    )?.id;
+    if (!mangaId) {
+      throw new Error(`AllManga could not find a matching title for "${query}".`);
+    }
+  }
+
+  const detail = await request<AllMangaDetail>(
+    `/manga/allmanga/detail?id=${encodeURIComponent(mangaId)}`,
+  );
+  return allMangaDetailToMangaDetail(detail, page, limit);
 }
 const latestChapterCache = new Map<
   string,
@@ -151,13 +331,33 @@ export async function getRecommendedMangas(
 }
 
 export async function getMangaTags(): Promise<MangaGenre[]> {
-  const result = await request<{
-    data: Record<string, MangaGenre[]>;
-  }>("/manga/mangaball/tags");
-
-  return ["genre", "theme"].flatMap((group) =>
-    (result.data[group] ?? []).map((tag) => ({ ...tag, group })),
-  );
+  try {
+    const result = await request<{
+      data: Record<string, MangaGenre[]>;
+    }>("/manga/mangaball/tags");
+    return ["genre", "theme"].flatMap((group) =>
+      (result.data[group] ?? []).map((tag) => ({ ...tag, group })),
+    );
+  } catch (primaryCause) {
+    try {
+      const result = await request<{
+        tags: { name: string; slug: string; type: string }[];
+      }>("/manga/allmanga/tags?page=1");
+      return result.tags
+        .filter((tag) => !/adult|hentai|erotic|porn|ecchi|smut|borderline/i.test(tag.name))
+        .map((tag) => ({
+          id_tags: tag.slug,
+          name: tag.name,
+          tag: tag.name,
+          group: tag.type,
+        }));
+    } catch (fallbackCause) {
+      throw new Error(
+        `Manga tags are unavailable. Mangaball: ${describeFailure(primaryCause)}. AllManga: ${describeFailure(fallbackCause)}`,
+        { cause: fallbackCause },
+      );
+    }
+  }
 }
 
 export async function getMangaCatalogPage(
@@ -178,13 +378,31 @@ export async function getMangaCatalogPage(
     path = "/manga/mangaball/filters";
   }
 
-  const result = await request<MangaList>(`${path}?${params}`);
-  return {
-    mangas: result.data.filter(isGeneralTitle),
-    page: result.pagination?.page ?? page,
-    totalPages: result.pagination?.total_pages ?? page,
-    total: result.pagination?.total ?? result.data.length,
-  };
+  try {
+    const result = await request<MangaList>(`${path}?${params}`);
+    return {
+      mangas: result.data.filter(isGeneralTitle),
+      page: result.pagination?.page ?? page,
+      totalPages: result.pagination?.total_pages ?? page,
+      total: result.pagination?.total ?? result.data.length,
+    };
+  } catch (primaryCause) {
+    if (tagIds.length > 0) throw primaryCause;
+    try {
+      const result = await getAllMangaLatest(page, limit);
+      return {
+        mangas: result.mangas,
+        page,
+        totalPages: Math.max(1, Math.ceil(result.total / 26)),
+        total: result.total,
+      };
+    } catch (fallbackCause) {
+      throw new Error(
+        `Manga catalog is unavailable. Mangaball: ${describeFailure(primaryCause)}. AllManga: ${describeFailure(fallbackCause)}`,
+        { cause: fallbackCause },
+      );
+    }
+  }
 }
 
 export async function getLatestMangas(
@@ -248,7 +466,17 @@ export async function getLatestMangas(
     return combined;
   } catch (cause) {
     if (latest.length > 0) return sortByUpdate(latest).slice(0, limit);
-    throw latestError ?? cause;
+    const primaryCause = latestError ?? cause;
+    try {
+      const fallback = await getAllMangaLatest(page, limit);
+      if (fallback.mangas.length > 0) return fallback.mangas;
+    } catch (fallbackCause) {
+      throw new Error(
+        `Manga updates are unavailable. Mangaball: ${describeFailure(primaryCause)}. AllManga: ${describeFailure(fallbackCause)}`,
+        { cause: fallbackCause },
+      );
+    }
+    throw primaryCause;
   }
 }
 
@@ -263,24 +491,49 @@ export async function searchMangas(
     page: String(page),
     limit: String(limit),
   });
-  const result = await request<MangaList>(`/manga/mangaball/search?${params}`);
-  return result.data.filter((manga) => includeAdult || isGeneralTitle(manga));
+  try {
+    const result = await request<MangaList>(`/manga/mangaball/search?${params}`);
+    return result.data.filter((manga) => includeAdult || isGeneralTitle(manga));
+  } catch (primaryCause) {
+    if (includeAdult) throw primaryCause;
+    try {
+      return await searchAllManga(query, page, limit);
+    } catch (fallbackCause) {
+      throw new Error(
+        `Manga search is unavailable. Mangaball: ${describeFailure(primaryCause)}. AllManga: ${describeFailure(fallbackCause)}`,
+        { cause: fallbackCause },
+      );
+    }
+  }
 }
 
-export function getMangaDetails(
+export async function getMangaDetails(
   slug: string,
   language = "en",
   page = 1,
   limit = 30,
+  allowFallback = true,
 ): Promise<MangaDetail> {
   const params = new URLSearchParams({
     lang: language,
     page: String(page),
     limit: String(limit),
   });
-  return request<MangaDetail>(
-    `/manga/mangaball/detail/${encodeURIComponent(slug)}?${params}`,
-  );
+  try {
+    return await request<MangaDetail>(
+      `/manga/mangaball/detail/${encodeURIComponent(slug)}?${params}`,
+    );
+  } catch (primaryCause) {
+    if (!allowFallback) throw primaryCause;
+    try {
+      return await getAllMangaDetail(slug, page, limit);
+    } catch (fallbackCause) {
+      throw new Error(
+        `Manga details are unavailable. Mangaball: ${describeFailure(primaryCause)}. AllManga: ${describeFailure(fallbackCause)}`,
+        { cause: fallbackCause },
+      );
+    }
+  }
 }
 
 export async function getAllMangaChapters(
@@ -312,18 +565,53 @@ export function getLatestChapters(
   mangaId: string,
   limit = 3,
   language = "all",
+  allowFallback = true,
+  fallbackTitle?: string,
 ): Promise<MangaChapter[]> {
+  const allMangaId = /^allmanga-(.+)$/.exec(mangaId)?.[1];
+  if (allMangaId) {
+    if (!allowFallback) {
+      return Promise.reject(
+        new Error("AllManga chapters are not enabled for the adult catalog."),
+      );
+    }
+    return cachedRequest(
+      latestChapterCache,
+      `${mangaId}:${limit}:${language}:fallback`,
+      async () => {
+        const detail = await request<AllMangaDetail>(
+          `/manga/allmanga/detail?id=${encodeURIComponent(allMangaId)}`,
+        );
+        return allMangaDetailToMangaDetail(detail, 1, limit).chapters.all_chapters;
+      },
+    );
+  }
   const params = new URLSearchParams({
     limit: String(limit),
     lang: language,
   });
   return cachedRequest(
     latestChapterCache,
-    `${mangaId}:${limit}:${language}`,
-    () =>
-      request<MangaChapter[]>(
+    `${mangaId}:${limit}:${language}:${allowFallback}:${fallbackTitle ?? ""}`,
+    async () => {
+      try {
+        return await request<MangaChapter[]>(
         `/manga/mangaball/latest-chapters/${encodeURIComponent(mangaId)}?${params}`,
-      ),
+        );
+      } catch (cause) {
+        if (!allowFallback || !fallbackTitle) throw cause;
+        try {
+          return (
+            await getAllMangaDetail(fallbackTitle, 1, limit)
+          ).chapters.all_chapters;
+        } catch (fallbackCause) {
+          throw new Error(
+            `Latest chapters are unavailable. Mangaball: ${describeFailure(cause)}. AllManga: ${describeFailure(fallbackCause)}`,
+            { cause: fallbackCause },
+          );
+        }
+      }
+    },
   );
 }
 
@@ -705,7 +993,17 @@ export function getBrowseMangas(
 ): Promise<Manga[]> {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   return request<MangaList>(`/manga/mangaball/${type}?${params}`)
-    .then((result) => result.data.filter(isGeneralTitle));
+    .then((result) => result.data.filter(isGeneralTitle))
+    .catch(async (primaryCause: unknown) => {
+      try {
+        return (await getAllMangaLatest(page, limit)).mangas;
+      } catch (fallbackCause) {
+        throw new Error(
+          `Manga browse is unavailable. Mangaball: ${describeFailure(primaryCause)}. AllManga: ${describeFailure(fallbackCause)}`,
+          { cause: fallbackCause },
+        );
+      }
+    });
 }
 
 export async function getAdultMangas(

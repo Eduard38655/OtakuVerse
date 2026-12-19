@@ -160,3 +160,64 @@ export async function getFilteredEpisodesResponse(anilistId, providers, includeM
     ...data,
   };
 }
+
+function providerHasEpisodes(provider) {
+  return Object.values(provider?.episodes ?? {}).some(
+    (episodes) => Array.isArray(episodes) && episodes.length > 0,
+  );
+}
+
+function trimEpisodePreview(provider) {
+  const episodes = Object.fromEntries(
+    Object.entries(provider.episodes ?? {}).map(([audio, list]) => [
+      audio,
+      Array.isArray(list)
+        ? [...list]
+            .sort((first, second) => {
+              const firstDate = first.airDate
+                ? new Date(first.airDate).getTime()
+                : Number.NaN;
+              const secondDate = second.airDate
+                ? new Date(second.airDate).getTime()
+                : Number.NaN;
+              if (!Number.isNaN(firstDate) && !Number.isNaN(secondDate))
+                return secondDate - firstDate;
+              if (!Number.isNaN(firstDate)) return -1;
+              if (!Number.isNaN(secondDate)) return 1;
+              return second.number - first.number;
+            })
+            .slice(0, 3)
+        : list,
+    ]),
+  );
+  return { ...provider, episodes };
+}
+
+function previewResponse(name, provider) {
+  return {
+    page: 1,
+    type: "preview",
+    [name]: trimEpisodePreview(provider),
+  };
+}
+
+export async function getEpisodePreviewResponse(anilistId) {
+  const entry = await read(`episodes:${anilistId}`);
+  const cachedProviders = entry?.data ?? {};
+  const cachedProvider =
+    cachedProviders.reanime && providerHasEpisodes(cachedProviders.reanime)
+      ? ["reanime", cachedProviders.reanime]
+      : PROVIDER_NAMES.map((name) => [name, cachedProviders[name]]).find(
+          ([, provider]) => providerHasEpisodes(provider),
+        );
+  if (cachedProvider) return previewResponse(...cachedProvider);
+
+  const [media, anizip] = await resolveShared(anilistId);
+  const result = await providerEpisodes(
+    ["reanime"],
+    anilistId,
+    media,
+    anizip,
+  );
+  return previewResponse("reanime", result.reanime ?? {});
+}
