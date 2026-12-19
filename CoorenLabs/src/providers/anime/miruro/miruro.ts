@@ -2,11 +2,14 @@ import { createHash } from "node:crypto";
 import { Cache } from "../../../core/cache";
 import { Logger } from "../../../core/logger";
 import { type ProxyHeaders, proxyUrl } from "../../../core/proxy";
-import { extractAniZipImages, fetchWithRetry } from "../../meta/anilist/lib/helpers";
+import {
+  extractAniZipImages,
+  fetchWithRetry,
+  queryAniList,
+} from "../../meta/anilist/lib/helpers";
 import { miruro as MIRURO_URL } from "../../origins";
 import { MEDIA_FULL_FIELDS, MEDIA_LIST_FIELDS, decodeCatalog } from "./utils";
 
-const ANILIST_URL = "https://graphql.anilist.co";
 const CATALOG_URL = `${MIRURO_URL}/api/v1`;
 const CATALOG_ATTEMPTS = 3;
 const ANILIST_CACHE_TTL = 5 * 60;
@@ -153,16 +156,9 @@ export class Miruro {
     const key = `miruro:anilist:${createHash("sha256")
       .update(JSON.stringify([query, variables]))
       .digest("hex")}`;
-    const { data } = await Cache.remember(key, ANILIST_CACHE_TTL, async () => {
-      const res = await fetch(ANILIST_URL, {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ query, variables }),
-      });
-      if (!res.ok) throw new Error(`AniList query failed: HTTP ${res.status}`);
-      const json = await res.json();
-      return json.data || {};
-    });
+    const { data } = await Cache.remember(key, ANILIST_CACHE_TTL, () =>
+      queryAniList(query, variables ?? {}),
+    );
     return data;
   }
 
