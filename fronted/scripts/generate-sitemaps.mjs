@@ -15,6 +15,8 @@ const pageConcurrency = 3;
 const mangaCategories = ["manga", "manhwa", "manhua", "comics"];
 const generatedSitemapPattern = /^sitemap-(?:anime|manga|manhwa|manhua|comics|novelas|webtoons)-\d+\.xml$/;
 
+class SitemapApiError extends Error {}
+
 function readApiUrl() {
   let apiUrl = "";
   for (const file of [".env", ".env.local", ".env.production", ".env.production.local"]) {
@@ -60,16 +62,34 @@ async function fetchJson(url) {
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) {
-      throw new Error(`Sitemap API request failed (${response.status}): ${url}`);
+      throw new SitemapApiError(`Sitemap API request failed (${response.status}): ${url}`);
     }
-    return await response.json();
+    try {
+      return await response.json();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new SitemapApiError(`Sitemap API returned invalid JSON: ${url}: ${message}`);
+    }
   } catch (error) {
+    if (error instanceof SitemapApiError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error(`Sitemap API request timed out: ${url}`);
+      throw new SitemapApiError(`Sitemap API request timed out: ${url}`);
     }
-    throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    throw new SitemapApiError(`Sitemap API request failed: ${url}: ${message}`);
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+async function collectOrSkip(name, collect) {
+  try {
+    return await collect();
+  } catch (error) {
+    if (!(error instanceof SitemapApiError)) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[sitemap] Skipping ${name} detail sitemap: ${message}`);
+    return null;
   }
 }
 
@@ -105,7 +125,7 @@ async function collectAnime(baseUrl) {
   const firstUrl = apiUrl(baseUrl, `${endpoint}?page=1&perPage=50`);
   const firstPage = await fetchJson(firstUrl);
   if (!Array.isArray(firstPage.results)) {
-    throw new Error(`Unexpected anime sitemap response: ${firstUrl}`);
+    throw new SitemapApiError(`Unexpected anime sitemap response: ${firstUrl}`);
   }
   const pageSize = Number(firstPage.perPage) || 50;
   const reportedTotal = Number(firstPage.total);
@@ -130,7 +150,7 @@ async function collectAnime(baseUrl) {
 function unwrapMangaList(response, url) {
   const result = response?.data;
   if (!Array.isArray(result?.data)) {
-    throw new Error(`Unexpected manga sitemap response: ${url}`);
+    throw new SitemapApiError(`Unexpected manga sitemap response: ${url}`);
   }
   return result;
 }
@@ -202,7 +222,7 @@ async function collectManga(baseUrl) {
 
 function unwrapFormatList(response, url) {
   if (response?.success !== true || !Array.isArray(response.data)) {
-    throw new Error(`Unexpected format sitemap response: ${url}`);
+    throw new SitemapApiError(`Unexpected format sitemap response: ${url}`);
   }
   return response.data;
 }
@@ -275,20 +295,24 @@ async function main() {
       "[sitemap] VITE_API_URL is not set; dynamic detail sitemaps were skipped. Only static routes will be listed.",
     );
   } else {
-    const animeUrls = await collectAnime(baseUrl);
-    const mangaUrls = await collectManga(baseUrl);
-    const novelUrls = await collectFormat(baseUrl, "novelas");
-    const webtoonUrls = await collectFormat(baseUrl, "webtoons");
-    sitemapUrls.push(...writeSitemaps("anime", animeUrls));
-    for (const category of mangaCategories) {
-      sitemapUrls.push(...writeSitemaps(category, [...mangaUrls.get(category)]));
+    const animeUrls = await collectOrSkip("anime", () => collectAnime(baseUrl));
+    const mangaUrls = await collectOrSkip("manga", () => collectManga(baseUrl));
+    const novelUrls = await collectOrSkip("novelas", () => collectFormat(baseUrl, "novelas"));
+    const webtoonUrls = await collectOrSkip("webtoons", () => collectFormat(baseUrl, "webtoons"));
+
+    if (animeUrls) sitemapUrls.push(...writeSitemaps("anime", animeUrls));
+    if (mangaUrls) {
+      for (const category of mangaCategories) {
+        sitemapUrls.push(...writeSitemaps(category, [...mangaUrls.get(category)]));
+      }
     }
-    sitemapUrls.push(...writeSitemaps("novelas", novelUrls));
-    sitemapUrls.push(...writeSitemaps("webtoons", webtoonUrls));
+    if (novelUrls) sitemapUrls.push(...writeSitemaps("novelas", novelUrls));
+    if (webtoonUrls) sitemapUrls.push(...writeSitemaps("webtoons", webtoonUrls));
+
     console.log(
-      `[sitemap] Generated detail URLs: anime=${animeUrls.length}, manga=${mangaCategories
-        .map((category) => `${category}=${mangaUrls.get(category).size}`)
-        .join(", ")}, novels=${novelUrls.length}, webtoons=${webtoonUrls.length}`,
+      `[sitemap] Detail URLs: anime=${animeUrls?.length ?? "skipped"}, manga=[${mangaCategories
+        .map((category) => `${category}:${mangaUrls?.get(category).size ?? "skipped"}`)
+        .join(", ")}], novels=${novelUrls?.length ?? "skipped"}, webtoons=${webtoonUrls?.length ?? "skipped"}`,
     );
   }
 
