@@ -66,7 +66,7 @@ export const anilistMetaRoutes = new Elysia({ prefix: "/anilist" })
         set.status = 400;
         return { success: false, error: "Invalid AniList id" };
       }
-      return respond(set, `anilist:meta:manga:v1:${id}`, MANGA_CACHE_TTL, () =>
+      return respond(set, `anilist:meta:manga:v2:${id}`, MANGA_CACHE_TTL, () =>
         scrapeMangaDetail(Number(id)),
       );
     },

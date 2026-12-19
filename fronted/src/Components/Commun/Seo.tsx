@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation } from "../../navigation";
 import { useTranslation } from "react-i18next";
 
 export interface SeoBreadcrumb {
@@ -18,10 +18,8 @@ interface SeoProps {
 }
 
 function canonicalFor(path: string, origin: string) {
-  const base = new URL(import.meta.env.BASE_URL, origin);
-  const canonical = new URL(path.replace(/^\/+/, ""), base);
-  const basePath = base.pathname.replace(/\/+$/, "");
-  if (canonical.pathname.endsWith("/") && canonical.pathname !== `${basePath}/`) {
+  const canonical = new URL(path.replace(/^\/+/, ""), `${origin}/`);
+  if (canonical.pathname.endsWith("/") && canonical.pathname !== "/") {
     canonical.pathname = canonical.pathname.replace(/\/+$/, "");
   }
   return canonical.href;
@@ -37,7 +35,9 @@ function setMeta(attribute: "name" | "property", key: string, value: string) {
     existingElements[0];
 
   if (!value) {
-    existingElements.forEach((item) => item.remove());
+    existingElements.forEach((item) => {
+      item.content = "";
+    });
     return;
   }
 
@@ -46,9 +46,9 @@ function setMeta(attribute: "name" | "property", key: string, value: string) {
   }
 
   existingElements.forEach((item) => {
-    if (item !== element) item.remove();
+    item.setAttribute(attribute, key);
+    item.content = value;
   });
-
   element.setAttribute(attribute, key);
   element.content = value;
   element.dataset.otakuSeo = key;
@@ -83,7 +83,7 @@ function Seo({
       canonicalElement = document.createElement("link");
     }
     canonicalElements.forEach((element) => {
-      if (element !== canonicalElement) element.remove();
+      element.href = canonicalFor(location.pathname, window.location.origin);
     });
     canonicalElement.rel = "canonical";
     canonicalElement.href = canonicalUrl;
@@ -98,7 +98,7 @@ function Seo({
       .slice(0, 160);
     const pageTitle = `${title} | OtakuVerse`;
     const defaultImage = new URL(
-      `${import.meta.env.BASE_URL}otakuverse-mark.png`,
+      "/otakuverse-mark.png",
       window.location.origin,
     ).href;
     const parsedImage =
@@ -186,7 +186,7 @@ function Seo({
         "@context": "https://schema.org",
         "@graph": graph,
       });
-      document.head.append(script);
+      if (!script.isConnected) document.head.append(script);
     }
   }, [
     breadcrumbData,
@@ -202,7 +202,7 @@ function Seo({
 
   if (noIndex || breadcrumbs.length === 0) return null;
   return (
-    <nav className="media-breadcrumbs" aria-label={t("breadcrumb")}>
+    <nav className={"media-breadcrumbs [margin:0_0_1rem] [color:var(--app-muted)] [font-size:0.875rem] [&_ol]:[display:flex] [&_ol]:[flex-wrap:wrap] [&_ol]:[gap:0.5rem] [&_ol]:[margin:0] [&_ol]:[padding:0] [&_ol]:[list-style:none] [&_li_+_li::before]:[margin-right:0.5rem] [&_li_+_li::before]:[color:var(--app-muted)] [&_li_+_li::before]:[content:\"/\"}] [&_a]:[color:var(--app-primary)]"} aria-label={t("breadcrumb")}>
       <ol>
         {breadcrumbs.map((item, index) => (
           <li key={`${item.name}-${index}`}>

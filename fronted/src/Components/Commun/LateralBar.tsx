@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, useSearchParams } from "react-router-dom";
+import { Link, NavLink, useSearchParams } from "../../navigation";
 
 const sections = [
   { to: "/animes", label: "anime", icon: "anime" },
@@ -11,6 +11,17 @@ const sections = [
   { to: "/novelas", label: "lightNovels", icon: "novels" },
   { to: "/adulto", label: "adultCategory", icon: "adult" },
 ] as const;
+
+const iconColors: Record<(typeof sections)[number]["icon"], string> = {
+  anime: "[--nav-icon-color:#ec4899]",
+  manga: "[--nav-icon-color:#8b5cf6]",
+  manhwa: "[--nav-icon-color:#0ea5e9]",
+  manhua: "[--nav-icon-color:#f59e0b]",
+  comics: "[--nav-icon-color:#f43f5e]",
+  webtoons: "[--nav-icon-color:#10b981]",
+  novels: "[--nav-icon-color:#a855f7]",
+  adult: "[--nav-icon-color:#e11d48]",
+};
 
 const iconPaths: Record<(typeof sections)[number]["icon"], string[]> = {
   anime: ["M5 4h14v16H5z", "m10 8 5 4-5 4z"],
@@ -30,31 +41,49 @@ const iconPaths: Record<(typeof sections)[number]["icon"], string[]> = {
   adult: ["M4 4h16v16H4z", "M8 9h8", "M12 9v7", "M9 16h6"],
 };
 
-function LateralBar({ open }: { open: boolean }) {
+function LateralBar({
+  open,
+  mobile = false,
+  onNavigate,
+}: {
+  open: boolean;
+  mobile?: boolean;
+  onNavigate?: () => void;
+}) {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const selectedCategory = searchParams.get("type");
 
   return (
     <div
-      className={`flex h-full flex-col overflow-y-auto border-r border-white/10 bg-[var(--app-surface)] text-[var(--app-text)] max-[760px]:h-auto max-[760px]:border-r-0 max-[760px]:border-b max-[760px]:p-3 ${open ? "p-4" : "px-2 py-4"}`}
+      className={`flex flex-col overflow-y-auto border-r border-white/10 bg-[var(--app-surface)] text-[var(--app-text)] ${
+        mobile
+          ? "max-h-[min(70dvh,34rem)] rounded-b-2xl border-x-0 border-b p-3 shadow-2xl"
+          : `h-full ${open ? "p-4" : "px-2 py-4"}`
+      }`}
     >
-      <Link
-        className="app-brand mb-6 text-xl font-black tracking-tight text-[var(--app-primary)] max-[760px]:mb-3"
-        to="/animes"
-      >
-        <img
-          className="app-brand__mark"
-          src={`${import.meta.env.BASE_URL}otakuverse-mark.png`}
-          alt=""
-          aria-hidden="true"
-        />
-        <span className={open ? "" : "sr-only"}>OtakuVerse</span>
-      </Link>
+      {!mobile && (
+        <Link
+          className="app-brand mb-6 text-xl font-black tracking-tight text-[var(--app-primary)] [display:flex] [align-items:center] [gap:0.65rem] [color:var(--app-text)] [font-size:1.45rem] [letter-spacing:-0.06em] [text-decoration:none]"
+          to="/animes"
+        >
+          <img
+            className="app-brand__mark [width:2.7rem] [height:2.2rem] [flex:0_0_auto] [object-fit:contain]"
+            src="/otakuverse-mark.png"
+            alt=""
+            aria-hidden="true"
+          />
+          <span className={open ? "" : "sr-only"}>OtakuVerse</span>
+        </Link>
+      )}
 
-      <nav className="max-[760px]:overflow-x-auto">
+      <nav className={mobile ? "overflow-y-auto" : ""}>
         <ul
-          className={`flex gap-1 ${open ? "flex-col" : "flex-col items-center"} max-[760px]:w-max max-[760px]:flex-row`}
+          className={
+            mobile
+              ? "grid grid-cols-2 gap-2 min-[600px]:grid-cols-3"
+              : `flex gap-1 ${open ? "flex-col" : "flex-col items-center"}`
+          }
         >
           {sections.map((section) => (
             <li key={section.to}>
@@ -70,14 +99,21 @@ function LateralBar({ open }: { open: boolean }) {
                       ? selectedCategory === "adult"
                       : section.to.slice(1) === selectedCategory);
                   const active = isActive || categoryActive;
-                  return `nav-link flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[var(--app-primary)] ${open ? "justify-start" : "w-10 justify-center px-0"} ${active ? "active bg-white/10 font-semibold text-[var(--app-primary)]" : "text-[var(--app-text)]"}`;
+                  const layoutClass = mobile
+                    ? "w-full justify-start"
+                    : open
+                      ? "justify-start"
+                      : "w-10 justify-center px-0";
+                  return `nav-link flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[var(--app-primary)] ${layoutClass} ${active ? "active bg-white/10 font-semibold text-[var(--app-primary)] [.app-layout_aside_.nav-link&]:[border-color:color-mix(in_srgb,_var(--app-primary)_22%,_transparent)] [.app-layout_aside_.nav-link&]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_transparent)] [.app-layout_aside_.nav-link&]:[color:var(--app-primary)]" : "text-[var(--app-text)]"}`;
                 }}
+                onClick={mobile ? onNavigate : undefined}
               >
                 <span
-                  className={`nav-link__icon nav-link__icon--${section.icon}`}
+                  className={`grid h-5 w-5 shrink-0 place-items-center text-[var(--nav-icon-color)] ${iconColors[section.icon]}`}
                   aria-hidden="true"
                 >
                   <svg
+                    className="h-full w-full"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -90,7 +126,9 @@ function LateralBar({ open }: { open: boolean }) {
                     ))}
                   </svg>
                 </span>
-                <span className={open ? "" : "sr-only"}>{t(section.label)}</span>
+                <span className={open || mobile ? "" : "sr-only"}>
+                  {t(section.label)}
+                </span>
               </NavLink>
             </li>
           ))}

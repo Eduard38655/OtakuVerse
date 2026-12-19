@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "../../navigation";
 import { getComingSoonMedia } from "../../api/series.api";
 import type { ComingSoonMedia } from "../../interfaces/Series.interface";
 import { SkeletonBlock } from "./LoadingSkeleton";
@@ -97,7 +97,7 @@ function ComingSoonCarousel({
 
   return (
     <section
-      className="coming-soon-hero relative left-1/2 mb-10 min-h-[430px] w-[calc(100vw-14rem)] -translate-x-1/2 overflow-hidden bg-slate-950 text-white max-[760px]:min-h-[460px] max-[760px]:w-screen"
+      className={"coming-soon-hero relative left-1/2 mb-10 min-h-[430px] w-[calc(100vw-14rem)] -translate-x-1/2 overflow-hidden bg-slate-950 text-white max-[760px]:min-h-[460px] max-[760px]:w-screen [width:calc(100vw_-_14rem)] [height:auto] [min-height:max(430px,_min(76vh,_760px))] [.app-layout[data-sidebar-open=\"false\"}]_&]:[width:100vw] max-[760px]:[width:100vw] max-[760px]:[min-height:max(460px,_68vh)]"}
       aria-label={t("comingSoon")}
     >
       <img
@@ -122,7 +122,7 @@ function ComingSoonCarousel({
       <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/5" />
       <div
         key={current.id}
-        className="coming-soon-hero__content flex flex-col justify-end animate-[fade-in_500ms_ease-out]"
+        className="coming-soon-hero__content flex flex-col justify-end animate-[fade-in_500ms_ease-out] [position:relative] [margin-inline:clamp(1.5rem,_5vw,_5rem)] [padding-block:clamp(7rem,_15vh,_9rem)_4rem] [max-width:min(56rem,_58%)] max-[760px]:[margin-inline:clamp(1.5rem,_5vw,_3rem)] max-[760px]:[padding-block:7rem_3rem] max-[760px]:[max-width:78%]"
       >
         <span className="mb-5 w-fit rounded-full border border-violet-300/40 bg-violet-500/20 px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-100 backdrop-blur">
           {t("comingSoon")} · {t(contentCategory)}
@@ -151,7 +151,7 @@ function ComingSoonCarousel({
           </p>
         )}
         <Link
-          className="coming-soon-hero__cta w-fit rounded-full bg-violet-500 px-6 py-3 font-bold !text-white no-underline shadow-lg shadow-violet-950/40 transition hover:scale-105 hover:bg-violet-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          className="inline-flex min-h-12 w-fit cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-fuchsia-600 to-violet-600 px-7 py-3 font-bold !text-white no-underline shadow-lg shadow-fuchsia-950/40 transition duration-200 hover:-translate-y-0.5 hover:from-fuchsia-500 hover:to-violet-500 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white active:translate-y-0"
           to={destination}
         >
           {t("readNow")} <span aria-hidden="true">→</span>
@@ -161,7 +161,7 @@ function ComingSoonCarousel({
         <>
           <div className="absolute right-12 top-12 flex gap-2 max-[760px]:right-8 max-[760px]:top-8">
             <button
-              className="coming-soon-hero__control grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/35 text-2xl text-white backdrop-blur transition hover:border-violet-300 hover:bg-violet-500/80"
+              className="coming-soon-hero__control grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/35 text-2xl text-white backdrop-blur transition hover:border-violet-300 hover:bg-violet-500/80 [.media-catalog_&]:[border-radius:9999px] [.media-catalog_&]:[cursor:pointer] [.media-catalog_&]:[padding:0] [.media-catalog_&]:[transition:background-color_180ms_ease,_border-color_180ms_ease,_transform_180ms_ease] [.media-catalog_&:hover]:[transform:scale(1.08)] [&:focus-visible]:[outline:2px_solid_white] [&:focus-visible]:[outline-offset:3px]"
               type="button"
               aria-label={t("carouselPrevious")}
               onClick={() => changeSlide(-1)}
@@ -169,7 +169,7 @@ function ComingSoonCarousel({
               ‹
             </button>
             <button
-              className="coming-soon-hero__control grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/35 text-2xl text-white backdrop-blur transition hover:border-violet-300 hover:bg-violet-500/80"
+              className="coming-soon-hero__control grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/35 text-2xl text-white backdrop-blur transition hover:border-violet-300 hover:bg-violet-500/80 [.media-catalog_&]:[border-radius:9999px] [.media-catalog_&]:[cursor:pointer] [.media-catalog_&]:[padding:0] [.media-catalog_&]:[transition:background-color_180ms_ease,_border-color_180ms_ease,_transform_180ms_ease] [.media-catalog_&:hover]:[transform:scale(1.08)] [&:focus-visible]:[outline:2px_solid_white] [&:focus-visible]:[outline-offset:3px]"
               type="button"
               aria-label={t("carouselNext")}
               onClick={() => changeSlide(1)}
@@ -216,14 +216,14 @@ function ComingSoonSection() {
   return (
     <div className="-mt-6">
       {!state && (
-        <section className="coming-soon-loading" role="status" aria-busy="true">
-          <SkeletonBlock className="coming-soon-loading__backdrop" />
-          <div className="coming-soon-loading__content">
-            <SkeletonBlock className="coming-soon-loading__badge" />
-            <SkeletonBlock className="media-detail__skeleton-title" />
-            <SkeletonBlock className="media-detail__skeleton-line" />
-            <SkeletonBlock className="media-detail__skeleton-line media-detail__skeleton-line--short" />
-            <SkeletonBlock className="coming-soon-loading__action" />
+        <section className="coming-soon-loading [position:relative] [left:50%] [display:flex] [width:calc(100vw_-_14rem)] [min-height:max(430px,_min(76vh,_760px))] [flex-direction:column] [justify-content:flex-end] [gap:1.25rem] [overflow:hidden] [margin-bottom:2.5rem] [padding:clamp(7rem,_15vh,_9rem)_clamp(1.5rem,_5vw,_5rem)_4rem] [background:color-mix(in_srgb,_var(--app-surface)_85%,_black)] [transform:translateX(-50%)] max-[760px]:[width:100vw] max-[760px]:[min-height:max(460px,_68vh)] max-[760px]:[padding:7rem_1.5rem_3rem]" role="status" aria-busy="true">
+          <SkeletonBlock className="coming-soon-loading__backdrop [position:absolute] [inset:0] [opacity:0.55]" />
+          <div className="coming-soon-loading__content [position:relative] [display:grid] [width:min(58%,_56rem)] [gap:1rem] max-[760px]:[width:78%]">
+            <SkeletonBlock className="coming-soon-loading__badge [width:10rem] [height:2rem] [border-radius:999px]" />
+            <SkeletonBlock className="media-detail__skeleton-title [width:min(80%,_32rem)] [height:2.5rem] [border-radius:0.6rem]" />
+            <SkeletonBlock className="media-detail__skeleton-line [width:100%] [height:1rem] [border-radius:999px]" />
+            <SkeletonBlock className="media-detail__skeleton-line media-detail__skeleton-line--short [width:100%] [height:1rem] [border-radius:999px] [width:62%]" />
+            <SkeletonBlock className="coming-soon-loading__action [width:8rem] [height:3rem] [border-radius:999px]" />
           </div>
         </section>
       )}

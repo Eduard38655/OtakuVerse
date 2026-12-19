@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "../../navigation";
 import {
   getMangaCatalogPage,
   getMangaTags,
@@ -21,6 +21,7 @@ import { MediaGridSkeleton } from "../Commun/LoadingSkeleton";
 import MediaCard from "../Commun/MediaCard";
 import { RecentMangaPublications } from "../Commun/RecentPublications";
 import Seo from "../Commun/Seo";
+import ViewAllButton from "../Commun/ViewAllButton";
 
 const pageSize = 24;
 const featuredGenres = [
@@ -118,32 +119,32 @@ function MangaCard({
       to={destination}
     >
       {!compact && (
-        <p className="media-card__metadata">
+        <p className="media-card__metadata [color:var(--app-muted)] [font-size:0.82rem] [.media-grid--recent_&]:[font-size:0.76rem]">
           {t(category)}
           {manga.originalLanguage && ` · ${manga.originalLanguage.toUpperCase()}`}
           {status && ` · ${status}`}
         </p>
       )}
       {!compact && description && (
-        <p className="media-card__description">{description}</p>
+        <p className="media-card__description [display:-webkit-box] [overflow:hidden] [color:var(--app-muted)] [-webkit-box-orient:vertical] [-webkit-line-clamp:3]">{description}</p>
       )}
       {!compact && genres.length > 0 && (
-        <div className="media-card__genres">
+        <div className="media-card__genres [display:flex] [flex-wrap:wrap] [gap:0.3rem] [margin:0.45rem_0] [&_span]:[display:inline-block] [&_span]:[padding:0.15rem_0.4rem] [&_span]:[border-radius:999px] [&_span]:[background:color-mix(in_srgb,_var(--app-primary)_18%,_transparent)] [&_span]:[color:var(--app-text)] [&_span]:[font-size:0.75rem]">
           {genres.map((genre) => <span key={genre}>{genre}</span>)}
         </div>
       )}
       {!compact && manga.stars !== undefined && (
-        <p className="media-card__metadata">
+        <p className="media-card__metadata [color:var(--app-muted)] [font-size:0.82rem] [.media-grid--recent_&]:[font-size:0.76rem]">
           {t("score")}: {manga.stars}
         </p>
       )}
       {!compact && views !== undefined && (
-        <p className="media-card__metadata">
+        <p className="media-card__metadata [color:var(--app-muted)] [font-size:0.82rem] [.media-grid--recent_&]:[font-size:0.76rem]">
           {t("views")}: {new Intl.NumberFormat(language).format(views)}
         </p>
       )}
       {!compact && manga.updated_at && !Number.isNaN(new Date(manga.updated_at).getTime()) && (
-        <p className="media-card__metadata">
+        <p className="media-card__metadata [color:var(--app-muted)] [font-size:0.82rem] [.media-grid--recent_&]:[font-size:0.76rem]">
           {t("lastUpdated")}:{" "}
           {new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
             new Date(manga.updated_at),
@@ -424,7 +425,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
 
   if (!category) {
     return (
-      <main className="media-catalog">
+      <main className={"media-catalog [--surface:var(--app-surface)] [--text-primary:var(--app-text)] [--text-secondary:var(--app-muted)] [--primary:var(--app-primary)] [--secondary:var(--app-secondary)] [--highlight:var(--app-highlight)] [color:var(--text-primary)] [&_button]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_35%,_transparent)] [&_button]:[border-radius:0.5rem] [&_button]:[background:var(--app-surface)] [&_button]:[color:var(--app-text)] [&_button]:[padding:0.45rem_0.7rem] [&_select]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_35%,_transparent)] [&_select]:[border-radius:0.5rem] [&_select]:[background:var(--app-surface)] [&_select]:[color:var(--app-text)] [&_select]:[padding:0.45rem_0.7rem] [&_a]:[color:var(--app-primary)] [width:min(100%_-_3rem,_1500px)] [margin:0_auto] [padding:2.25rem_0_4rem] max-[600px]:[width:min(100%_-_1rem,_1440px)] max-[600px]:[padding-top:0.75rem] [&_[role=\"alert\"}]]:[border:1px_solid_color-mix(in_srgb,_var(--app-secondary)_30%,_transparent)] [&_[role=\"alert\"]]:[border-radius:0.8rem] [&_[role=\"alert\"]]:[padding:0.8rem_1rem] [&_[role=\"alert\"]]:[background:color-mix(in_srgb,_var(--app-secondary)_9%,_var(--app-surface))] max-[760px]:[width:min(100%_-_1.5rem,_1500px)] max-[760px]:[padding-top:1.25rem] [&_:focus-visible]:[outline:2px_solid_var(--app-primary)] [&_:focus-visible]:[outline-offset:2px]"}>
         <Seo
           title={t("notFoundTitle")}
           description=""
@@ -568,7 +569,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
   );
 
   return (
-    <main className="media-catalog">
+    <main className={"media-catalog [--surface:var(--app-surface)] [--text-primary:var(--app-text)] [--text-secondary:var(--app-muted)] [--primary:var(--app-primary)] [--secondary:var(--app-secondary)] [--highlight:var(--app-highlight)] [color:var(--text-primary)] [&_button]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_35%,_transparent)] [&_button]:[border-radius:0.5rem] [&_button]:[background:var(--app-surface)] [&_button]:[color:var(--app-text)] [&_button]:[padding:0.45rem_0.7rem] [&_select]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_35%,_transparent)] [&_select]:[border-radius:0.5rem] [&_select]:[background:var(--app-surface)] [&_select]:[color:var(--app-text)] [&_select]:[padding:0.45rem_0.7rem] [&_a]:[color:var(--app-primary)] [width:min(100%_-_3rem,_1500px)] [margin:0_auto] [padding:2.25rem_0_4rem] max-[600px]:[width:min(100%_-_1rem,_1440px)] max-[600px]:[padding-top:0.75rem] [&_[role=\"alert\"}]]:[border:1px_solid_color-mix(in_srgb,_var(--app-secondary)_30%,_transparent)] [&_[role=\"alert\"]]:[border-radius:0.8rem] [&_[role=\"alert\"]]:[padding:0.8rem_1rem] [&_[role=\"alert\"]]:[background:color-mix(in_srgb,_var(--app-secondary)_9%,_var(--app-surface))] max-[760px]:[width:min(100%_-_1.5rem,_1500px)] max-[760px]:[padding-top:1.25rem] [&_:focus-visible]:[outline:2px_solid_var(--app-primary)] [&_:focus-visible]:[outline-offset:2px]"}>
       <Seo
         title={t(`seoSections.${category}.title`)}
         description={t(`seoSections.${category}.description`)}
@@ -590,7 +591,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
       {!showCatalog ? (
         <>
           <ComingSoonSection />
-          <section className="media-catalog__section rounded-3xl border border-white/10 bg-[var(--app-surface)]/65 p-5 shadow-xl shadow-black/10 max-[600px]:rounded-2xl max-[600px]:p-3">
+          <section className={"media-catalog__section rounded-3xl border border-white/10 bg-[var(--app-surface)]/65 p-5 shadow-xl shadow-black/10 max-[600px]:rounded-2xl max-[600px]:p-3 [margin:1.4rem_0] [&_>_h2]:[margin:0_0_0.7rem] [&_>_h2]:[font-size:clamp(1rem,_1.5vw,_1.15rem)] [&_>_h2]:[font-weight:750] [&_>_h2]:[letter-spacing:-0.025em] [&_>_h2]:[display:flex] [&_>_h2]:[align-items:center] [&_>_h2]:[gap:0.7rem] [&_>_h2]:[margin-bottom:0.7rem] [&_>_h2::before]:[width:0.22rem] [&_>_h2::before]:[height:1.25rem] [&_>_h2::before]:[border-radius:999px] [&_>_h2::before]:[background:linear-gradient(var(--app-primary),_var(--app-secondary))] [&_>_h2::before]:[content:\"\"}] [border-radius:5px]"}>
             {popularLoading && <MediaGridSkeleton count={8} />}
             {popularError && (
               <p role="status">{t("catalogUnavailable")}</p>
@@ -609,7 +610,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
             </Carousel>
           </section>
 
-          <section className="media-catalog__section rounded-3xl border border-white/10 bg-[var(--app-surface)]/65 p-5 shadow-xl shadow-black/10 max-[600px]:rounded-2xl max-[600px]:p-3">
+          <section className={"media-catalog__section rounded-3xl border border-white/10 bg-[var(--app-surface)]/65 p-5 shadow-xl shadow-black/10 max-[600px]:rounded-2xl max-[600px]:p-3 [margin:1.4rem_0] [&_>_h2]:[margin:0_0_0.7rem] [&_>_h2]:[font-size:clamp(1rem,_1.5vw,_1.15rem)] [&_>_h2]:[font-weight:750] [&_>_h2]:[letter-spacing:-0.025em] [&_>_h2]:[display:flex] [&_>_h2]:[align-items:center] [&_>_h2]:[gap:0.7rem] [&_>_h2]:[margin-bottom:0.7rem] [&_>_h2::before]:[width:0.22rem] [&_>_h2::before]:[height:1.25rem] [&_>_h2::before]:[border-radius:999px] [&_>_h2::before]:[background:linear-gradient(var(--app-primary),_var(--app-secondary))] [&_>_h2::before]:[content:\"\"}] [border-radius:5px]"}>
             <h2 className="mb-5 text-2xl font-black tracking-tight">{t("latestContent", { category: t(category) })}</h2>
             {latestLoading && <MediaGridSkeleton count={8} />}
             {latestError && (
@@ -618,28 +619,25 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
             {!latestLoading && !latestError && recentMangas.length === 0 && (
               <p>{t("noCatalogResults")}</p>
             )}
-            <div className="media-grid media-grid--recent">
+            <div className="media-grid media-grid--recent [display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:1rem] max-[1000px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[520px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:1rem] max-[1000px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[760px]:[gap:0.75rem] max-[520px]:[grid-template-columns:minmax(0,_1fr)] max-[520px]:[gap:0.65rem]">
               {recentMangas.map(renderMangaWithChapters)}
             </div>
-            <div className="media-catalog__toolbar media-catalog__view-all-action">
-              <button
-                type="button"
-                onClick={() => {
-                  setPage(1);
-                  setSelectedGenreKeys([]);
-                  setSelectedLanguage("");
-                  setSearchQuery("");
-                  setSelectedStatus("");
-                  setMinimumScore("");
-                  setCatalogCategory(category);
-                }}
-              >
-                {t("viewAll")}
-              </button>
-            </div>
+            <ViewAllButton
+              onClick={() => {
+                setPage(1);
+                setSelectedGenreKeys([]);
+                setSelectedLanguage("");
+                setSearchQuery("");
+                setSelectedStatus("");
+                setMinimumScore("");
+                setCatalogCategory(category);
+              }}
+            >
+              {t("viewAll")}
+            </ViewAllButton>
           </section>
 
-          <section className="media-catalog__section rounded-3xl border border-white/10 bg-[var(--app-surface)]/65 p-5 shadow-xl shadow-black/10 max-[600px]:rounded-2xl max-[600px]:p-3">
+          <section className={"media-catalog__section rounded-3xl border border-white/10 bg-[var(--app-surface)]/65 p-5 shadow-xl shadow-black/10 max-[600px]:rounded-2xl max-[600px]:p-3 [margin:1.4rem_0] [&_>_h2]:[margin:0_0_0.7rem] [&_>_h2]:[font-size:clamp(1rem,_1.5vw,_1.15rem)] [&_>_h2]:[font-weight:750] [&_>_h2]:[letter-spacing:-0.025em] [&_>_h2]:[display:flex] [&_>_h2]:[align-items:center] [&_>_h2]:[gap:0.7rem] [&_>_h2]:[margin-bottom:0.7rem] [&_>_h2::before]:[width:0.22rem] [&_>_h2::before]:[height:1.25rem] [&_>_h2::before]:[border-radius:999px] [&_>_h2::before]:[background:linear-gradient(var(--app-primary),_var(--app-secondary))] [&_>_h2::before]:[content:\"\"}] [border-radius:5px]"}>
             {recommendationsLoading && <MediaGridSkeleton count={8} />}
             {recommendationsError && (
               <p role="status">{t("catalogUnavailable")}</p>
@@ -661,14 +659,14 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
         </>
       ) : (
         <>
-          <div className="media-catalog__layout">
+          <div className="media-catalog__layout [display:grid] [grid-template-columns:minmax(0,_1fr)_minmax(15rem,_18rem)] [align-items:start] [gap:1.25rem] max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(13rem,_15rem)] max-[760px]:[grid-template-columns:minmax(0,_1fr)]">
             <section
-              className="media-catalog__results"
+              className="media-catalog__results [min-width:0]"
               id="catalog-results"
               aria-label={t("catalogResults")}
             >
-              <div className="media-catalog__toolbar">
-                <label className="media-catalog__search">
+              <div className="media-catalog__toolbar [background:var(--app-surface)] [color:var(--app-text)] [display:grid] [flex-wrap:wrap] [align-items:center] [gap:0.65rem] [margin:0_0_0.85rem] [&_button]:[border-color:color-mix(in_srgb,_var(--app-primary)_28%,_transparent)] [&_button]:[border-radius:0.75rem] [&_button]:[padding:0.65rem_0.95rem] [&_button]:[background:color-mix(in_srgb,_var(--app-primary)_10%,_var(--app-surface))] [&_button]:[font-weight:650] [&_button]:[transition:background-color_160ms_ease,_transform_160ms_ease] [&_button:hover]:[background:color-mix(in_srgb,_var(--app-primary)_22%,_var(--app-surface))] [&_button:hover]:[transform:translateY(-1px)] [grid-template-columns:minmax(10rem,_1.4fr)_repeat(4,_minmax(7rem,_1fr))] [&_>_button]:[min-height:2.8rem] max-[1050px]:[grid-template-columns:repeat(4,_minmax(0,_1fr))] max-[760px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[760px]:[&_>_button]:[grid-column:1_/_-1] [border-radius:5px]">
+                <label className="media-catalog__search [.media-catalog__toolbar.adult-catalog__toolbar_&]:[width:100%] [&_input]:[width:100%] [&_input]:[min-height:2.5rem] [&_input]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_24%,_transparent)] [&_input]:[border-radius:0.75rem] [&_input]:[padding:0.5rem_0.7rem] [&_input]:[background:var(--app-background)] [&_input]:[color:var(--app-text)] [.media-catalog__toolbar_&]:[width:min(100%,_22rem)] [&_input::placeholder]:[color:var(--app-muted)] max-[1050px]:[.media-catalog__toolbar_&]:[grid-column:1_/_-1] max-[760px]:[.media-catalog__toolbar.adult-catalog__toolbar_&]:[grid-column:1_/_-1] max-[760px]:[grid-column:1_/_-1]">
                   <span className="sr-only">{t("catalogSearchLabel")}</span>
                   <input
                     type="search"
@@ -680,7 +678,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
                     }}
                   />
                 </label>
-                <label className="media-catalog__sort">
+                <label className="media-catalog__sort [&_select]:[max-width:11rem] [&_select]:[width:100%] [&_select]:[min-height:2.5rem] [&_select]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_24%,_transparent)] [&_select]:[border-radius:0.75rem] [&_select]:[padding:0.5rem_0.7rem] [&_select]:[background:var(--app-background)] [&_select]:[color:var(--app-text)] max-[760px]:[.media-catalog__toolbar.adult-catalog__toolbar_&]:[grid-column:1_/_-1] max-[760px]:[grid-column:auto]">
                   <span className="sr-only">{t("sortCatalog")}</span>
                   <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
                     <option value="popular">{t("sortPopular")}</option>
@@ -688,7 +686,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
                     <option value="title">{t("sortTitle")}</option>
                   </select>
                 </label>
-                <label className="media-catalog__quick-filter">
+                <label className="media-catalog__quick-filter [&_select]:[max-width:11rem] [.media-catalog__toolbar_&]:[min-width:0] [.media-catalog__toolbar_&_select]:[width:100%] [.media-catalog__toolbar_&_select]:[max-width:none] [.media-catalog__toolbar_&_select]:[min-height:2.5rem]">
                   <span className="sr-only">{t("status")}</span>
                   <select
                     value={selectedStatus}
@@ -702,7 +700,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
                     <option value="completed">{t("statusCompleted")}</option>
                   </select>
                 </label>
-                <label className="media-catalog__quick-filter">
+                <label className="media-catalog__quick-filter [&_select]:[max-width:11rem] [.media-catalog__toolbar_&]:[min-width:0] [.media-catalog__toolbar_&_select]:[width:100%] [.media-catalog__toolbar_&_select]:[max-width:none] [.media-catalog__toolbar_&_select]:[min-height:2.5rem]">
                   <span className="sr-only">{t("minimumScore")}</span>
                   <select
                     value={minimumScore}
@@ -717,7 +715,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
                     <option value="9">9+</option>
                   </select>
                 </label>
-                <label className="media-catalog__quick-filter">
+                <label className="media-catalog__quick-filter [&_select]:[max-width:11rem] [.media-catalog__toolbar_&]:[min-width:0] [.media-catalog__toolbar_&_select]:[width:100%] [.media-catalog__toolbar_&_select]:[max-width:none] [.media-catalog__toolbar_&_select]:[min-height:2.5rem]">
                   <span className="sr-only">{t("language")}</span>
                   <select
                     value={selectedLanguage}
@@ -747,17 +745,17 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
                 </label>
               </div>
 
-              <div className="media-catalog__filters">
-                <fieldset className="media-catalog__multi-filter">
+              <div className={"media-catalog__filters [background:color-mix(in_srgb,_var(--app-surface)_76%,_transparent)] [color:var(--app-text)] [display:grid] [flex-wrap:wrap] [align-items:start] [gap:0.65rem] [margin:0] [&_label]:[display:grid] [&_label]:[flex-wrap:wrap] [&_label]:[align-items:center] [&_label]:[gap:0.45rem] [border:1px_solid_color-mix(in_srgb,_var(--app-muted)_16%,_transparent)] [border-radius:5px] [padding:1rem] [&_label]:[color:var(--app-muted)] [&_label]:[font-size:0.88rem] [&_label]:[font-weight:600] [&_select]:[border-color:color-mix(in_srgb,_var(--app-muted)_24%,_transparent)] [&_select]:[border-radius:0.7rem] [&_select]:[padding:0.65rem_0.8rem] [&_select]:[background:var(--app-background)] [grid-template-columns:minmax(0,_1fr)_auto] [&_select]:[min-width:8rem] [&_[role=\"alert\"}]]:[grid-column:1_/_-1] max-[760px]:[grid-template-columns:minmax(0,_1fr)] max-[760px]:[&_[role=\"alert\"]]:[grid-column:1] max-[520px]:[&_label]:[flex:1_1_8rem] max-[520px]:[&_label_select]:[width:100%]"}>
+                <fieldset className="media-catalog__multi-filter [flex:1_1_100%] [min-width:0] [margin:0] [border:0] [padding:0] [&_legend]:[margin-bottom:0.45rem] [&_legend]:[color:var(--app-muted)] [&_legend]:[font-size:0.88rem] [&_legend]:[font-weight:650] [.media-catalog__filters_&]:[grid-column:1] [.media-catalog__filters_&]:[min-width:0] max-[760px]:[.media-catalog__filters_&]:[grid-column:1]">
                   <legend>{t("filterByGenre")}</legend>
-                  <div className="media-catalog__multi-filter-options">
+                  <div className="media-catalog__multi-filter-options [display:grid] [max-height:13rem] [flex-wrap:wrap] [gap:0.4rem] [overflow-y:auto] [padding:0.1rem_0.25rem_0.1rem_0.1rem] [grid-template-columns:repeat(auto-fill,_minmax(8.5rem,_1fr))] [align-content:start]">
                     {genreFilterOptions.map((option) => {
                       const isSelected = selectedGenreKeys.includes(option.id);
                       return (
                         <button
                           key={option.id}
                           type="button"
-                          className={`media-catalog__multi-filter-option${isSelected ? " is-active" : ""}`}
+                          className={`media-catalog__multi-filter-option${isSelected ? " is-active [.media-catalog__multi-filter-option&]:[border-color:color-mix(in_srgb,_var(--app-primary)_52%,_transparent)] [.media-catalog__multi-filter-option&]:[background:color-mix(in_srgb,_var(--app-primary)_16%,_var(--app-surface))] [.media-catalog__multi-filter-option&]:[color:var(--app-primary)] [.media-catalog__genre-list_button&]:[border-color:color-mix(in_srgb,_var(--app-primary)_24%,_transparent)] [.media-catalog__genre-list_button&]:[background:color-mix(in_srgb,_var(--app-primary)_11%,_transparent)] [.media-catalog__genre-list_button&]:[color:var(--app-primary)]" : ""}`}
                           aria-pressed={isSelected}
                           onClick={() => toggleGenreFilter(option.id)}
                         >
@@ -769,7 +767,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
                 </fieldset>
                 {hasActiveFilters && (
                   <button
-                    className="media-catalog__clear"
+                    className="media-catalog__clear [grid-column:2] [justify-self:end] [color:var(--app-secondary)] max-[760px]:[.media-catalog__filters_&]:[grid-column:1]"
                     type="button"
                     onClick={() => {
                       setSelectedGenreKeys([]);
@@ -790,13 +788,13 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
                 )}
               </div>
 
-              <div className="media-catalog__results-heading">
+              <div className="media-catalog__results-heading [display:flex] [align-items:center] [justify-content:space-between] [gap:1rem] [margin:1.5rem_0_0.9rem] [&_h2]:[margin:0] [&_h2]:[font-size:1.15rem] [&_h2]:[letter-spacing:-0.02em] [&_p]:[margin:0.35rem_0_0] [&_p]:[color:var(--app-muted)] [&_p]:[font-size:0.84rem]">
                 <div>
                   <h2>{t("catalogResults")}</h2>
                   <p>{t("catalogPageCount", { count: filteredCatalogMangas.length })}</p>
                 </div>
                 {selectedGenreLabels.length > 0 && (
-                  <span className="media-catalog__active-filter">
+                  <span className="media-catalog__active-filter [border:1px_solid_color-mix(in_srgb,_var(--app-primary)_32%,_transparent)] [border-radius:999px] [padding:0.35rem_0.7rem] [background:color-mix(in_srgb,_var(--app-primary)_12%,_transparent)] [color:var(--app-primary)] [font-size:0.8rem]">
                     {selectedGenreLabels.join(" · ")}
                   </span>
                 )}
@@ -808,9 +806,9 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
               {!catalogLoading &&
                 !catalogError &&
                 filteredCatalogMangas.length === 0 && (
-                  <p className="media-catalog__empty">{t("noCatalogResults")}</p>
+                  <p className="media-catalog__empty [border:1px_dashed_color-mix(in_srgb,_var(--app-muted)_30%,_transparent)] [border-radius:1rem] [padding:2rem_1rem] [color:var(--app-muted)] [text-align:center]">{t("noCatalogResults")}</p>
                 )}
-              <div className="media-grid">
+              <div className="media-grid [display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:1rem] max-[1000px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[520px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))]">
                 {filteredCatalogMangas.map((manga) => (
                   <MangaCard
                     key={manga._id}
@@ -825,7 +823,7 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
               </div>
               {!linkedSearchQuery && pageNumbers.length > 0 && (
                 <nav
-                  className="media-catalog__pagination"
+                  className={"media-catalog__pagination [background:var(--app-surface)] [color:var(--app-text)] [display:flex] [flex-wrap:wrap] [align-items:center] [gap:0.65rem] [justify-content:center] [margin-top:1.5rem] [&_button[aria-current=\"page\"}]]:[font-weight:700] [&_button[aria-current=\"page\"]]:[outline:2px_solid_currentColor] [&_button]:[border-color:color-mix(in_srgb,_var(--app-primary)_28%,_transparent)] [&_button]:[border-radius:0.75rem] [&_button]:[padding:0.65rem_0.95rem] [&_button]:[background:color-mix(in_srgb,_var(--app-primary)_10%,_var(--app-surface))] [&_button]:[font-weight:650] [&_button]:[transition:background-color_160ms_ease,_transform_160ms_ease] [&_button:not(:disabled):hover]:[background:color-mix(in_srgb,_var(--app-primary)_22%,_var(--app-surface))] [&_button:not(:disabled):hover]:[transform:translateY(-1px)] [border-radius:5px]"}
                   aria-label={t("catalogPagination")}
                 >
                   <button
@@ -878,26 +876,26 @@ function MainContent({ type: routeType }: { type: MangaCategory }) {
               )}
             </section>
 
-            <aside className="media-catalog__sidebar">
-              <section className="media-catalog__panel">
-                <div className="media-catalog__panel-heading">
+            <aside className="media-catalog__sidebar [position:sticky] [top:6.5rem] [display:grid] [gap:1rem] max-[760px]:[position:static] max-[760px]:[grid-template-columns:minmax(0,_1fr)] max-[520px]:[grid-template-columns:minmax(0,_1fr)]">
+              <section className="media-catalog__panel [overflow:hidden] [border:1px_solid_color-mix(in_srgb,_var(--app-muted)_17%,_transparent)] [border-radius:5px] [padding:1rem] [background:radial-gradient(ellipse_at_100%_0%,_color-mix(in_srgb,_var(--app-primary)_12%,_transparent),_transparent_13rem),_color-mix(in_srgb,_var(--app-surface)_92%,_transparent)] [box-shadow:0_0.8rem_2rem_rgba(0,_0,_0,_0.13)]">
+                <div className="media-catalog__panel-heading [display:flex] [align-items:flex-start] [justify-content:space-between] [gap:0.75rem] [margin-bottom:0.8rem] [&_h2]:[margin:0] [&_h2]:[font-size:1rem] [&_p]:[margin:0.35rem_0_0] [&_p]:[color:var(--app-muted)] [&_p]:[font-size:0.75rem] [&_p]:[line-height:1.45] [&_>_span]:[color:var(--app-primary)]">
                   <div>
                     <h2>{t("catalogCategories")}</h2>
                     <p>{t("genreCountsPage")}</p>
                   </div>
                   <span aria-hidden="true">✦</span>
                 </div>
-                <div className="media-catalog__genre-list">
+                <div className="media-catalog__genre-list [display:grid] [gap:0.3rem] [&_button]:[display:flex] [&_button]:[min-width:0] [&_button]:[align-items:center] [&_button]:[justify-content:space-between] [&_button]:[gap:0.7rem] [&_button]:[border:1px_solid_transparent] [&_button]:[border-radius:0.7rem] [&_button]:[padding:0.55rem_0.65rem] [&_button]:[background:transparent] [&_button]:[color:var(--app-muted)] [&_button]:[font-size:0.85rem] [&_button]:[text-align:left] [&_button]:[transition:background-color_160ms_ease,_border-color_160ms_ease,_color_160ms_ease] [&_button:not(:disabled)]:[cursor:pointer] [&_button:not(:disabled):hover]:[border-color:color-mix(in_srgb,_var(--app-primary)_24%,_transparent)] [&_button:not(:disabled):hover]:[background:color-mix(in_srgb,_var(--app-primary)_11%,_transparent)] [&_button:not(:disabled):hover]:[color:var(--app-primary)] [&_button:disabled]:[cursor:not-allowed] [&_button:disabled]:[opacity:0.42]">
                   {featuredGenreTags.map((genre) => (
                     <button
                       key={genre.id}
                       type="button"
-                      className={selectedGenreKeys.includes(genre.id) ? "is-active" : ""}
+                      className={selectedGenreKeys.includes(genre.id) ? "is-active [.media-catalog__multi-filter-option&]:[border-color:color-mix(in_srgb,_var(--app-primary)_52%,_transparent)] [.media-catalog__multi-filter-option&]:[background:color-mix(in_srgb,_var(--app-primary)_16%,_var(--app-surface))] [.media-catalog__multi-filter-option&]:[color:var(--app-primary)] [.media-catalog__genre-list_button&]:[border-color:color-mix(in_srgb,_var(--app-primary)_24%,_transparent)] [.media-catalog__genre-list_button&]:[background:color-mix(in_srgb,_var(--app-primary)_11%,_transparent)] [.media-catalog__genre-list_button&]:[color:var(--app-primary)]" : ""}
                       aria-pressed={selectedGenreKeys.includes(genre.id)}
                       onClick={() => toggleGenreFilter(genre.id)}
                     >
                       <span>{t(genre.key)}</span>
-                      <span className="media-catalog__genre-count">{genre.count}</span>
+                      <span className="media-catalog__genre-count [min-width:1.6rem] [border-radius:999px] [padding:0.12rem_0.38rem] [background:color-mix(in_srgb,_var(--app-muted)_13%,_transparent)] [color:inherit] [font-size:0.72rem] [text-align:center]">{genre.count}</span>
                     </button>
                   ))}
                 </div>

@@ -26,5 +26,21 @@ export async function scrapeMangaDetail(id: number) {
     startDate: media.startDate,
     endDate: media.endDate,
     siteUrl: media.siteUrl,
+    recommendations: (media.recommendations?.nodes ?? []).flatMap(
+      ({ mediaRecommendation }: { mediaRecommendation?: any }) => {
+        const recommendation = mediaRecommendation;
+        if (!recommendation || recommendation.isAdult === true) return [];
+        const presented = presentMedia(recommendation);
+        return [
+          {
+            id: recommendation.id,
+            title: presented.title || `Series ${recommendation.id}`,
+            poster: presented.poster,
+            format: recommendation.format,
+            countryOfOrigin: recommendation.countryOfOrigin,
+          },
+        ];
+      },
+    ),
   };
 }

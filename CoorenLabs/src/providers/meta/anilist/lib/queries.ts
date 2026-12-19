@@ -183,6 +183,18 @@ export const MANGA_DETAIL_QUERY = `
       startDate { year month day }
       endDate { year month day }
       siteUrl
+      recommendations(sort: RATING_DESC, perPage: 12) {
+        nodes {
+          mediaRecommendation {
+            id
+            title { romaji english native }
+            coverImage { extraLarge }
+            format
+            countryOfOrigin
+            isAdult
+          }
+        }
+      }
     }
   }
 `;

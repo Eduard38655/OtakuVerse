@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "../../navigation";
 import { getLatestChapters, type MangaCategory } from "../../api/manga.api";
 import { getEpisodePreview } from "../../api/series.api";
 import type {
@@ -12,7 +12,17 @@ import type {
   SeriesEpisodeProvider,
 } from "../../interfaces/Series.interface";
 import { SkeletonBlock } from "./LoadingSkeleton";
-import "./MediaCatalog.css";
+
+const publicationSectionClasses =
+  "mt-3 w-full min-w-0 border-t border-white/10 pt-2 text-left [&_h4]:mb-2 [&_h4]:text-left [&_h4]:font-semibold [.series-recent-grid_&]:mt-0 [.series-recent-grid_&]:border-t-0 [.series-recent-grid_&]:pt-0 [.media-grid--recent_&]:mt-2 [.media-grid--recent_&]:border-t-0 [.media-grid--recent_&]:pt-0";
+const publicationListClasses =
+  "m-0 grid w-full list-none justify-items-start gap-1 !p-0 !pl-0 text-left";
+const publicationItemClasses =
+  "grid w-full min-w-0 grid-cols-1 justify-items-start justify-self-start p-0 text-left text-xs";
+const publicationLinkClasses =
+  "col-span-full grid w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center justify-self-start gap-x-1 overflow-hidden rounded-lg px-1 py-1 text-left font-medium !text-left text-[var(--app-text)] no-underline transition-[background-color,color,transform] duration-150 hover:translate-x-0.5 hover:bg-white/5 hover:text-[var(--app-primary)] focus-visible:translate-x-0.5 focus-visible:bg-white/5 focus-visible:text-[var(--app-primary)] [&>time]:ml-auto [&>time]:whitespace-nowrap [&>time]:text-right [&>time]:text-[0.66rem] [&>time]:text-[var(--app-muted)]";
+const publicationTitleClasses =
+  "min-w-0 line-clamp-2 break-words text-left font-semibold";
 
 function useNearViewport<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -39,7 +49,7 @@ function useNearViewport<T extends HTMLElement>() {
   return { ref, visible };
 }
 
-function relativeDate(value: string | null | undefined, language: string) {
+export function relativeDate(value: string | null | undefined, language: string) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
@@ -170,21 +180,18 @@ export function RecentMangaPublications({
   }, [category, language, mangaId, onLanguagesAvailable, t, title, visible]);
 
   return (
-    <section className="media-card__publications media-card__publications--manga" ref={ref}>
+    <section className={publicationSectionClasses} ref={ref}>
       <h4>{t("chapters")}</h4>
-      {!visible && <SkeletonBlock className="publication-skeleton" />}
-      {visible && chapters === null && !error && <SkeletonBlock className="publication-skeleton" />}
+      {!visible && <SkeletonBlock className="publication-skeleton [width:100%] [height:3.25rem] [margin-top:0.6rem] [border-radius:0.6rem]" />}
+      {visible && chapters === null && !error && <SkeletonBlock className="publication-skeleton [width:100%] [height:3.25rem] [margin-top:0.6rem] [border-radius:0.6rem]" />}
       {error && (
         <p role="status">{t("catalogUnavailable")}</p>
       )}
       {chapters && chapters.length > 0 && (
-        <ul>
+        <ul className={publicationListClasses}>
           {chapters.map((chapter, index) => {
             const release = latestRelease(chapter, language);
-            const label =
-              chapter.number !== undefined
-                ? t("chapter", { number: chapter.number })
-                : chapter.title ?? release?.name ?? t("publication");
+            const label = t("chapter", { number: chapter.number ?? "?" });
             const chapterName =
               release?.name ??
               chapter.title ??
@@ -194,10 +201,10 @@ export function RecentMangaPublications({
             const date = relativeDate(release?.date, language);
             const details = (
               <>
-                <span className="media-card__chapter-chevron" aria-hidden="true">
+                <span className="text-[var(--app-primary)]" aria-hidden="true">
                   »
                 </span>
-                <span className="media-card__chapter-title">{label}</span>
+                <span className={publicationTitleClasses}>{label}</span>
                 {date && (
                   <time
                     dateTime={release?.date}
@@ -210,10 +217,13 @@ export function RecentMangaPublications({
             );
 
             return (
-              <li key={`${release?.id_chapter ?? label}-${index}`}>
+              <li
+                className={publicationItemClasses}
+                key={`${release?.id_chapter ?? label}-${index}`}
+              >
                 {release && (
                   <Link
-                    className="media-card__chapter-link"
+                    className={publicationLinkClasses}
                     to={`/${encodeURIComponent(title)}/read/${encodeURIComponent(release.id_chapter)}/${encodeURIComponent(chapterName)}?type=${category}`}
                     aria-label={`${t("read")} ${label}`}
                   >
@@ -327,33 +337,36 @@ export function RecentSeriesPublications({
   }, [onAudioAvailable, seriesId, t, visible]);
 
   return (
-    <section className="media-card__publications" ref={ref}>
+    <section className={publicationSectionClasses} ref={ref}>
       <h4>{t("episodes")}</h4>
-      {!visible && <SkeletonBlock className="publication-skeleton" />}
-      {visible && episodes === null && !error && <SkeletonBlock className="publication-skeleton" />}
+      {!visible && <SkeletonBlock className="publication-skeleton [width:100%] [height:3.25rem] [margin-top:0.6rem] [border-radius:0.6rem]" />}
+      {visible && episodes === null && !error && <SkeletonBlock className="publication-skeleton [width:100%] [height:3.25rem] [margin-top:0.6rem] [border-radius:0.6rem]" />}
       {error && (
         <p role="alert">{t("episodesLoadError", { detail: error })}</p>
       )}
       {episodes?.length === 0 && <p>{t("noEpisodeList")}</p>}
       {episodes && episodes.length > 0 && (
-        <ul>
+        <ul className={publicationListClasses}>
           {episodes.map(({ episode, provider }) => {
             const playable = episode.audio !== "raw";
             const target =
               `/animes/${encodeURIComponent(title)}/series/${seriesId}` +
               `/episode/${provider}/${episode.audio}/${episode.number}`;
             return (
-              <li key={`${episode.number}:${episode.audio}`}>
+              <li
+                className={publicationItemClasses}
+                key={`${episode.number}:${episode.audio}`}
+              >
                 <Link
-                  className="media-card__chapter-link"
+                  className={publicationLinkClasses}
                   to={playable ? target : `/animes/${encodeURIComponent(title)}/series/${seriesId}#episode-list`}
                   aria-label={t("playEpisode", { number: episode.number })}
                 >
-                  <span className="media-card__chapter-chevron" aria-hidden="true">
+                  <span className="text-[var(--app-primary)]" aria-hidden="true">
                     »
                   </span>
-                  <span className="media-card__chapter-title">
-                    {episode.title || t("episode", { number: episode.number })}
+                  <span className={publicationTitleClasses}>
+                    {t("episode", { number: episode.number })}
                   </span>
                   {relativeDate(episode.airDate, language) && (
                     <time

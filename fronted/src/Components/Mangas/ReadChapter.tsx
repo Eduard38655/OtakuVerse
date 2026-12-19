@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "../../navigation";
 import {
   getMangaDetails,
   getMangaProviderChapterList,
@@ -172,17 +172,18 @@ function ReadChapter() {
 
   useEffect(() => {
     if (!id || !chapterProvider) return;
+    const chapterId = decodeURIComponent(id);
     const source =
       chapterProvider !== "mangaball" && sourceMangaId
         ? {
             provider: chapterProvider,
             mangaId: sourceMangaId,
-            chapterId: id,
+            chapterId,
             token: sourceToken,
             language: sourceLanguage,
           }
         : undefined;
-    void loadChapter(id, source);
+    void loadChapter(chapterId, source);
   }, [
     chapterProvider,
     id,
@@ -300,13 +301,13 @@ function ReadChapter() {
     t,
   ]);
 
-  if (!id) return <main className="page-shell"><p role="alert">{t("chapterNotFound")}</p></main>;
+  if (!id) return <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]"><p role="alert">{t("chapterNotFound")}</p></main>;
   if (!chapterProvider) {
-    return <main className="page-shell"><p role="alert">{t("chapterNotFound")}</p></main>;
+    return <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]"><p role="alert">{t("chapterNotFound")}</p></main>;
   }
-  if (loading) return <main className="page-shell chapter-reader"><ReaderPageSkeleton /></main>;
-  if (error) return <main className="page-shell"><p role="status">{t("catalogUnavailable")}</p></main>;
-  if (!selectedChapter) return <main className="page-shell"><p>{t("chapterNotFound")}</p></main>;
+  if (loading) return <main className="page-shell chapter-reader [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700] [width:min(100%_-_2rem,_1100px)] [margin:0_auto] [padding:1.5rem_0_3rem] [&:fullscreen]:[width:100%] [&:fullscreen]:[max-width:none] [&:fullscreen]:[height:100dvh] [&:fullscreen]:[margin:0] [&:fullscreen]:[overflow-x:hidden] [&:fullscreen]:[overflow-y:auto] [&:fullscreen]:[overscroll-behavior-y:contain] [&:fullscreen]:[padding:1rem_clamp(1rem,_3vw,_2rem)_3rem] [&:fullscreen]:[background:var(--app-background)] [&:fullscreen]:[box-sizing:border-box] max-[420px]:[width:min(100%_-_1rem,_1100px)]"><ReaderPageSkeleton /></main>;
+  if (error) return <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]"><p role="status">{t("catalogUnavailable")}</p></main>;
+  if (!selectedChapter) return <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]"><p>{t("chapterNotFound")}</p></main>;
 
   const title =
     chapter ??
@@ -429,7 +430,7 @@ function ReadChapter() {
 
   if (contentStatus === "checking") {
     return (
-      <main className="page-shell chapter-reader">
+      <main className="page-shell chapter-reader [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700] [width:min(100%_-_2rem,_1100px)] [margin:0_auto] [padding:1.5rem_0_3rem] [&:fullscreen]:[width:100%] [&:fullscreen]:[max-width:none] [&:fullscreen]:[height:100dvh] [&:fullscreen]:[margin:0] [&:fullscreen]:[overflow-x:hidden] [&:fullscreen]:[overflow-y:auto] [&:fullscreen]:[overscroll-behavior-y:contain] [&:fullscreen]:[padding:1rem_clamp(1rem,_3vw,_2rem)_3rem] [&:fullscreen]:[background:var(--app-background)] [&:fullscreen]:[box-sizing:border-box] max-[420px]:[width:min(100%_-_1rem,_1100px)]">
         <ReaderPageSkeleton />
       </main>
     );
@@ -437,7 +438,7 @@ function ReadChapter() {
 
   if (contentStatus === "restricted") {
     return (
-      <main className="page-shell">
+      <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]">
         <p role="alert">{chapterListError ?? t("adultContentRestricted")}</p>
         <Link to="/adulto">{t("adultCategory")}</Link>
       </main>
@@ -465,16 +466,16 @@ function ReadChapter() {
   }
 
   return (
-    <main ref={readerRef} className="page-shell chapter-reader">
+    <main ref={readerRef} className="page-shell chapter-reader [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700] [width:min(100%_-_2rem,_1100px)] [margin:0_auto] [padding:1.5rem_0_3rem] [&:fullscreen]:[width:100%] [&:fullscreen]:[max-width:none] [&:fullscreen]:[height:100dvh] [&:fullscreen]:[margin:0] [&:fullscreen]:[overflow-x:hidden] [&:fullscreen]:[overflow-y:auto] [&:fullscreen]:[overscroll-behavior-y:contain] [&:fullscreen]:[padding:1rem_clamp(1rem,_3vw,_2rem)_3rem] [&:fullscreen]:[background:var(--app-background)] [&:fullscreen]:[box-sizing:border-box] max-[420px]:[width:min(100%_-_1rem,_1100px)]">
       {chapterListError && <p role="alert">{chapterListError}</p>}
-      <div className="chapter-reader__controls">
-        <Link className="chapter-reader__back" to={detailPath}>
+      <div className={"chapter-reader__controls sticky top-[4.5rem] z-[15] grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[auto] items-center gap-3 my-4 rounded-xl border border-white/10 bg-[var(--app-surface)]/95 px-3 py-2 shadow-xl backdrop-blur-md [.chapter-reader:fullscreen_&]:top-0 max-[600px]:grid-cols-[minmax(0,1fr)_auto] max-[600px]:grid-rows-[auto_auto] [&_button]:min-w-0 [&_button]:cursor-pointer"}>
+        <Link className="chapter-reader__back col-start-1 row-start-1 justify-self-start max-w-full truncate text-sm font-semibold text-[var(--app-text)] no-underline hover:text-[var(--app-primary)]" to={detailPath}>
           ← {contentTitle}
         </Link>
-        <div className="chapter-reader__navigation">
+        <div className="chapter-reader__navigation col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-1 max-[600px]:col-span-2 max-[600px]:col-start-1 max-[600px]:row-start-2 max-[600px]:w-full">
           <button
             type="button"
-            className="chapter-reader__arrow"
+            className="chapter-reader__arrow grid h-8 w-8 min-w-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-base text-[var(--app-text)] disabled:cursor-not-allowed disabled:opacity-45"
             aria-label={t("previousChapter")}
             disabled={!previousChapter && (selectedIndex < 0 || chapterPage >= chapterPageCount)}
             onClick={() => void navigateAdjacentChapter(-1)}
@@ -482,6 +483,7 @@ function ReadChapter() {
             ←
           </button>
           <select
+            className="w-[min(14rem,100%)] min-w-0 max-w-[22rem] cursor-pointer rounded-full px-3 py-2 text-center max-[600px]:w-[min(14rem,calc(100%_-_4.5rem))] max-[600px]:max-w-none"
             aria-label={t("selectChapter")}
             value={id}
             onChange={(event) => {
@@ -509,7 +511,7 @@ function ReadChapter() {
           </select>
           <button
             type="button"
-            className="chapter-reader__arrow"
+            className="chapter-reader__arrow grid h-8 w-8 min-w-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-base text-[var(--app-text)] disabled:cursor-not-allowed disabled:opacity-45"
             aria-label={t("nextChapter")}
             disabled={!nextChapter && (selectedIndex < 0 || chapterPage <= 1)}
             onClick={() => void navigateAdjacentChapter(1)}
@@ -519,7 +521,7 @@ function ReadChapter() {
         </div>
         <button
           type="button"
-          className="chapter-reader__fullscreen"
+          className="chapter-reader__fullscreen col-start-3 row-start-1 grid h-10 w-10 place-items-center justify-self-end rounded-lg border-0 bg-transparent text-xl text-[var(--app-text)] hover:bg-white/10 focus-visible:bg-white/10 max-[600px]:col-start-2"
           aria-label={t(isFullscreen ? "exitFullscreen" : "enterFullscreen")}
           aria-pressed={isFullscreen}
           onClick={() => void toggleReaderFullscreen()}
@@ -528,7 +530,7 @@ function ReadChapter() {
         </button>
       </div>
       {fullscreenError && <p role="alert">{fullscreenError}</p>}
-      <div className="chapter-reader__language">
+      <div className="chapter-reader__language [display:flex] [justify-content:flex-end] [align-items:center] [gap:0.6rem] [margin-block:0.75rem] [color:var(--app-muted)] [font-size:0.85rem] [&_label]:[display:flex] [&_label]:[align-items:center] [&_label]:[gap:0.5rem] max-[600px]:[flex-wrap:wrap] max-[600px]:[&_label]:[flex-wrap:wrap]">
         <label>
           {t("language")}
           <select
@@ -624,7 +626,7 @@ function ReadChapter() {
               {t("volume")}: {selectedChapter.chapter_volume}
             </p>
           )}
-          <div className="chapter-reader__pages">
+          <div className="chapter-reader__pages [display:grid] [grid-template-columns:minmax(0,_1fr)] [justify-items:center] [gap:1rem] [&_img]:[width:min(100%,_900px)] [&_img]:[height:auto] [&_img]:[border-radius:0.5rem] [&_img]:[background:var(--app-surface)] [&_img]:[box-shadow:0_0.5rem_1.5rem_rgba(0,_0,_0,_0.18)]">
             {selectedChapter.images.map((image, index) => (
               <img
                 key={image}
@@ -638,11 +640,11 @@ function ReadChapter() {
       ) : (
         <p role="status">{t("chapterEmpty")}</p>
       )}
-      <div className="chapter-reader__floating-controls">
+      <div className="chapter-reader__floating-controls [position:fixed] [right:1.25rem] [bottom:1.25rem] [z-index:25] [display:flex] [align-items:center] [gap:0.4rem] max-[600px]:[right:0.6rem] max-[600px]:[bottom:0.6rem]">
         {showScrollTop && (
           <button
             type="button"
-            className="chapter-reader__top"
+            className="chapter-reader__top [display:grid] [width:2.7rem] [height:2.7rem] [place-items:center] [border:1px_solid_color-mix(in_srgb,_var(--app-primary)_60%,_transparent)] [border-radius:999px] [background:var(--app-primary)] [color:#fff] [font-size:1.2rem] [font-weight:700] [box-shadow:0_0.5rem_1.5rem_rgba(0,_0,_0,_0.28)] [cursor:pointer] [&:hover]:[filter:brightness(1.08)] [&:focus-visible]:[outline:2px_solid_var(--app-text)] [&:focus-visible]:[outline-offset:3px]"
             aria-label={t("backToTop")}
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           >

@@ -8,8 +8,12 @@ import {
 import path from "node:path";
 import process from "node:process";
 
-const outputDirectory = path.resolve("dist");
-const siteUrl = (process.env.SITEMAP_SITE_URL ?? "https://animes-otakuverse.netlify.app").replace(/\/$/, "");
+const outputDirectory = path.resolve("public");
+const siteUrl = (
+  process.env.SITEMAP_SITE_URL ??
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  "https://animes-otakuverse.netlify.app"
+).replace(/\/$/, "");
 const sitemapLimit = 50_000;
 const pageConcurrency = 3;
 const mangaCategories = ["manga", "manhwa", "manhua", "comics"];
@@ -24,15 +28,21 @@ function readApiUrl() {
     if (!existsSync(filePath)) continue;
     const line = readFileSync(filePath, "utf8")
       .split(/\r?\n/)
-      .find((entry) => /^\s*VITE_API_URL\s*=/.test(entry));
+      .find((entry) => /^\s*(?:NEXT_PUBLIC_API_URL|VITE_API_URL)\s*=/.test(entry));
     if (!line) continue;
 
     apiUrl = line
-      .replace(/^\s*VITE_API_URL\s*=\s*/, "")
+      .replace(/^\s*(?:NEXT_PUBLIC_API_URL|VITE_API_URL)\s*=\s*/, "")
       .trim()
       .replace(/^(['"])(.*)\1$/, "$2");
   }
-  return (process.env.VITE_API_URL?.trim() || apiUrl).trim().replace(/\/$/, "");
+  return (
+    process.env.NEXT_PUBLIC_API_URL?.trim() ||
+    process.env.VITE_API_URL?.trim() ||
+    apiUrl
+  )
+    .trim()
+    .replace(/\/$/, "");
 }
 
 function escapeXml(value) {
@@ -292,7 +302,7 @@ async function main() {
   const baseUrl = readApiUrl();
   if (!baseUrl) {
     console.warn(
-      "[sitemap] VITE_API_URL is not set; dynamic detail sitemaps were skipped. Only static routes will be listed.",
+      "[sitemap] NEXT_PUBLIC_API_URL is not set; dynamic detail sitemaps were skipped. Only static routes will be listed.",
     );
   } else {
     const animeUrls = await collectOrSkip("anime", () => collectAnime(baseUrl));

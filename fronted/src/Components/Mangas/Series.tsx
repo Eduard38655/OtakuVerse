@@ -18,6 +18,7 @@ import { MediaGridSkeleton } from "../Commun/LoadingSkeleton";
 import MediaCard from "../Commun/MediaCard";
 import { RecentSeriesPublications } from "../Commun/RecentPublications";
 import Seo from "../Commun/Seo";
+import ViewAllButton from "../Commun/ViewAllButton";
 
 const pageSize = 24;
 const popularSize = 30;
@@ -484,7 +485,7 @@ function Series({ landing }: { landing?: AnimeLanding }) {
   };
 
   return (
-    <main className="media-catalog">
+    <main className={"media-catalog [--surface:var(--app-surface)] [--text-primary:var(--app-text)] [--text-secondary:var(--app-muted)] [--primary:var(--app-primary)] [--secondary:var(--app-secondary)] [--highlight:var(--app-highlight)] [color:var(--text-primary)] [&_button]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_35%,_transparent)] [&_button]:[border-radius:0.5rem] [&_button]:[background:var(--app-surface)] [&_button]:[color:var(--app-text)] [&_button]:[padding:0.45rem_0.7rem] [&_select]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_35%,_transparent)] [&_select]:[border-radius:0.5rem] [&_select]:[background:var(--app-surface)] [&_select]:[color:var(--app-text)] [&_select]:[padding:0.45rem_0.7rem] [&_a]:[color:var(--app-primary)] [width:min(100%_-_3rem,_1500px)] [margin:0_auto] [padding:2.25rem_0_4rem] max-[600px]:[width:min(100%_-_1rem,_1440px)] max-[600px]:[padding-top:0.75rem] [&_[role=\"alert\"}]]:[border:1px_solid_color-mix(in_srgb,_var(--app-secondary)_30%,_transparent)] [&_[role=\"alert\"]]:[border-radius:0.8rem] [&_[role=\"alert\"]]:[padding:0.8rem_1rem] [&_[role=\"alert\"]]:[background:color-mix(in_srgb,_var(--app-secondary)_9%,_var(--app-surface))] max-[760px]:[width:min(100%_-_1.5rem,_1500px)] max-[760px]:[padding-top:1.25rem] [&_:focus-visible]:[outline:2px_solid_var(--app-primary)] [&_:focus-visible]:[outline-offset:2px]"}>
       <Seo
         title={seoTitle}
         description={seoDescription}
@@ -508,7 +509,7 @@ function Series({ landing }: { landing?: AnimeLanding }) {
       {!showCatalog ? (
         <>
           <ComingSoonSection />
-          <section className="media-catalog__section">
+          <section className={"media-catalog__section [margin:1.4rem_0] [&_>_h2]:[margin:0_0_0.7rem] [&_>_h2]:[font-size:clamp(1rem,_1.5vw,_1.15rem)] [&_>_h2]:[font-weight:750] [&_>_h2]:[letter-spacing:-0.025em] [&_>_h2]:[display:flex] [&_>_h2]:[align-items:center] [&_>_h2]:[gap:0.7rem] [&_>_h2]:[margin-bottom:0.7rem] [&_>_h2::before]:[width:0.22rem] [&_>_h2::before]:[height:1.25rem] [&_>_h2::before]:[border-radius:999px] [&_>_h2::before]:[background:linear-gradient(var(--app-primary),_var(--app-secondary))] [&_>_h2::before]:[content:\"\"}] [border-radius:5px]"}>
             {popularLoading && <MediaGridSkeleton count={8} />}
             {popularError && (
               <p role="status">{t("catalogUnavailable")}</p>
@@ -527,7 +528,7 @@ function Series({ landing }: { landing?: AnimeLanding }) {
             </Carousel>
           </section>
 
-          <section className="media-catalog__section">
+          <section className={"media-catalog__section [margin:1.4rem_0] [&_>_h2]:[margin:0_0_0.7rem] [&_>_h2]:[font-size:clamp(1rem,_1.5vw,_1.15rem)] [&_>_h2]:[font-weight:750] [&_>_h2]:[letter-spacing:-0.025em] [&_>_h2]:[display:flex] [&_>_h2]:[align-items:center] [&_>_h2]:[gap:0.7rem] [&_>_h2]:[margin-bottom:0.7rem] [&_>_h2::before]:[width:0.22rem] [&_>_h2::before]:[height:1.25rem] [&_>_h2::before]:[border-radius:999px] [&_>_h2::before]:[background:linear-gradient(var(--app-primary),_var(--app-secondary))] [&_>_h2::before]:[content:\"\"}] [border-radius:5px]"}>
             <h2 className="mb-5 text-2xl font-black tracking-tight">
               {t("latestContent", { category: t("animeSeries") })}
             </h2>
@@ -538,25 +539,22 @@ function Series({ landing }: { landing?: AnimeLanding }) {
             {!recentLoading && !recentError && recentSeries.length === 0 && (
               <p>{t("noSeries")}</p>
             )}
-            <div className="media-grid series-recent-grid">
+            <div className="media-grid series-recent-grid [display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:1rem] max-[1000px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[520px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:1rem] max-[1000px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[760px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[520px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[520px]:[gap:0.5rem]">
               {recentSeries.map((series) =>
                 renderSeriesCard(series, false, true),
               )}
             </div>
-            <div className="media-catalog__toolbar media-catalog__view-all-action">
-              <button
-                type="button"
-                onClick={() => {
-                  setPage(1);
-                  setShowCatalog(true);
-                }}
-              >
-                {t("viewAll")}
-              </button>
-            </div>
+            <ViewAllButton
+              onClick={() => {
+                setPage(1);
+                setShowCatalog(true);
+              }}
+            >
+              {t("viewAll")}
+            </ViewAllButton>
           </section>
 
-          <section className="media-catalog__section">
+          <section className={"media-catalog__section [margin:1.4rem_0] [&_>_h2]:[margin:0_0_0.7rem] [&_>_h2]:[font-size:clamp(1rem,_1.5vw,_1.15rem)] [&_>_h2]:[font-weight:750] [&_>_h2]:[letter-spacing:-0.025em] [&_>_h2]:[display:flex] [&_>_h2]:[align-items:center] [&_>_h2]:[gap:0.7rem] [&_>_h2]:[margin-bottom:0.7rem] [&_>_h2::before]:[width:0.22rem] [&_>_h2::before]:[height:1.25rem] [&_>_h2::before]:[border-radius:999px] [&_>_h2::before]:[background:linear-gradient(var(--app-primary),_var(--app-secondary))] [&_>_h2::before]:[content:\"\"}] [border-radius:5px]"}>
             {recommendationsLoading && <MediaGridSkeleton count={8} />}
             {recommendationsError && (
               <p role="status">{t("catalogSomeSectionsUnavailable")}</p>
@@ -580,11 +578,11 @@ function Series({ landing }: { landing?: AnimeLanding }) {
         </>
       ) : (
         <>
-          <div className="media-catalog__filters">
+          <div className={"media-catalog__filters [background:color-mix(in_srgb,_var(--app-surface)_76%,_transparent)] [color:var(--app-text)] [display:grid] [flex-wrap:wrap] [align-items:start] [gap:0.65rem] [margin:0] [&_label]:[display:grid] [&_label]:[flex-wrap:wrap] [&_label]:[align-items:center] [&_label]:[gap:0.45rem] [border:1px_solid_color-mix(in_srgb,_var(--app-muted)_16%,_transparent)] [border-radius:5px] [padding:1rem] [&_label]:[color:var(--app-muted)] [&_label]:[font-size:0.88rem] [&_label]:[font-weight:600] [&_select]:[border-color:color-mix(in_srgb,_var(--app-muted)_24%,_transparent)] [&_select]:[border-radius:0.7rem] [&_select]:[padding:0.65rem_0.8rem] [&_select]:[background:var(--app-background)] [grid-template-columns:minmax(0,_1fr)_auto] [&_select]:[min-width:8rem] [&_[role=\"alert\"}]]:[grid-column:1_/_-1] max-[760px]:[grid-template-columns:minmax(0,_1fr)] max-[760px]:[&_[role=\"alert\"]]:[grid-column:1] max-[520px]:[&_label]:[flex:1_1_8rem] max-[520px]:[&_label_select]:[width:100%]"}>
             {(["genre", "tag"] as const).map((kind) => (
-              <fieldset className="media-catalog__multi-filter" key={kind}>
+              <fieldset className="media-catalog__multi-filter [flex:1_1_100%] [min-width:0] [margin:0] [border:0] [padding:0] [&_legend]:[margin-bottom:0.45rem] [&_legend]:[color:var(--app-muted)] [&_legend]:[font-size:0.88rem] [&_legend]:[font-weight:650] [.media-catalog__filters_&]:[grid-column:1] [.media-catalog__filters_&]:[min-width:0] max-[760px]:[.media-catalog__filters_&]:[grid-column:1]" key={kind}>
                 <legend>{t(kind === "genre" ? "genre" : "theme")}</legend>
-                <div className="media-catalog__multi-filter-options">
+                <div className="media-catalog__multi-filter-options [display:grid] [max-height:13rem] [flex-wrap:wrap] [gap:0.4rem] [overflow-y:auto] [padding:0.1rem_0.25rem_0.1rem_0.1rem] [grid-template-columns:repeat(auto-fill,_minmax(8.5rem,_1fr))] [align-content:start]">
                   {filterOptions
                     .filter((option) => option.kind === kind)
                     .map((option) => {
@@ -599,7 +597,7 @@ function Series({ landing }: { landing?: AnimeLanding }) {
                         <button
                           key={key}
                           type="button"
-                          className={`media-catalog__multi-filter-option${isSelected ? " is-active" : ""}`}
+                          className={`media-catalog__multi-filter-option${isSelected ? " is-active [.media-catalog__multi-filter-option&]:[border-color:color-mix(in_srgb,_var(--app-primary)_52%,_transparent)] [.media-catalog__multi-filter-option&]:[background:color-mix(in_srgb,_var(--app-primary)_16%,_var(--app-surface))] [.media-catalog__multi-filter-option&]:[color:var(--app-primary)] [.media-catalog__genre-list_button&]:[border-color:color-mix(in_srgb,_var(--app-primary)_24%,_transparent)] [.media-catalog__genre-list_button&]:[background:color-mix(in_srgb,_var(--app-primary)_11%,_transparent)] [.media-catalog__genre-list_button&]:[color:var(--app-primary)]" : ""}`}
                           aria-pressed={isSelected}
                           disabled={isRequiredLandingFilter}
                           onClick={() => {
@@ -621,7 +619,7 @@ function Series({ landing }: { landing?: AnimeLanding }) {
             {selectedFilters.length > 0 && (
               <button
                 type="button"
-                className="media-catalog__clear"
+                className="media-catalog__clear [grid-column:2] [justify-self:end] [color:var(--app-secondary)] max-[760px]:[.media-catalog__filters_&]:[grid-column:1]"
                 onClick={() => {
                   setSelectedFilters(
                     landing === "action"
@@ -669,12 +667,12 @@ function Series({ landing }: { landing?: AnimeLanding }) {
             visibleCatalogSeries.length === 0 && (
               <p>{t("noCatalogResults")}</p>
             )}
-          <div className="media-grid">
+          <div className="media-grid [display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:1rem] max-[1000px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[520px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))]">
             {visibleCatalogSeries.map((series) => renderSeriesCard(series))}
           </div>
           {pageNumbers.length > 0 && (
             <nav
-              className="media-catalog__pagination"
+              className={"media-catalog__pagination [background:var(--app-surface)] [color:var(--app-text)] [display:flex] [flex-wrap:wrap] [align-items:center] [gap:0.65rem] [justify-content:center] [margin-top:1.5rem] [&_button[aria-current=\"page\"}]]:[font-weight:700] [&_button[aria-current=\"page\"]]:[outline:2px_solid_currentColor] [&_button]:[border-color:color-mix(in_srgb,_var(--app-primary)_28%,_transparent)] [&_button]:[border-radius:0.75rem] [&_button]:[padding:0.65rem_0.95rem] [&_button]:[background:color-mix(in_srgb,_var(--app-primary)_10%,_var(--app-surface))] [&_button]:[font-weight:650] [&_button]:[transition:background-color_160ms_ease,_transform_160ms_ease] [&_button:not(:disabled):hover]:[background:color-mix(in_srgb,_var(--app-primary)_22%,_var(--app-surface))] [&_button:not(:disabled):hover]:[transform:translateY(-1px)] [border-radius:5px]"}
               aria-label={t("catalogPagination")}
             >
               <button

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "../../navigation";
 import {
   EPISODE_PROVIDERS,
   getAnimelokStream,
@@ -504,14 +504,14 @@ function EpisodePlayer() {
     episodeNumber < 1
   ) {
     return (
-      <main className="page-shell">
+      <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]">
         <p role="alert">{t("episodeNotFound")}</p>
       </main>
     );
   }
   if (routeError) {
     return (
-      <main className="page-shell">
+      <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]">
         <p role="alert">
           {t("episodeMetadataLoadError", { detail: routeError })}
         </p>
@@ -521,18 +521,18 @@ function EpisodePlayer() {
   }
   if (!routeData) {
     return (
-      <main className="page-shell">
-        <SkeletonBlock className="episode-video-skeleton" />
+      <main className="page-shell [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]">
+        <SkeletonBlock className="episode-video-skeleton [width:100%] [height:30rem] [margin-block:0.75rem] [border-radius:0.8rem]" />
       </main>
     );
   }
 
   return (
-    <main className="page-shell episode-player">
+    <main className="page-shell episode-player [width:min(100%_-_2rem,_1440px)] [margin:0_auto] [padding:1.5rem_0_3rem] [color:var(--app-text)] [&_h1]:[margin:0_0_1.25rem] [&_h1]:[font-size:clamp(1.45rem,_2.5vw,_2rem)] [&_h1]:[font-weight:850] [&_h1]:[letter-spacing:-0.035em] [&_h2]:[margin:0.9rem_0_0.55rem] [&_h2]:[font-size:1.1rem] [&_h2]:[font-weight:750] [&_section]:[margin-top:0.85rem] [&_section]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_section]:[border-radius:5px] [&_section]:[padding:0.85rem] [&_section]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_dl]:[margin-top:0.85rem] [&_dl]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_20%,_transparent)] [&_dl]:[border-radius:5px] [&_dl]:[padding:0.85rem] [&_dl]:[background:color-mix(in_srgb,_var(--app-surface)_82%,_transparent)] [&_>_a]:[display:inline-flex] [&_>_a]:[margin-bottom:1rem] [&_>_a]:[border-radius:0.65rem] [&_>_a]:[padding:0.5rem_0.75rem] [&_>_a]:[text-decoration:none] [&_>_a]:[transition:background-color_160ms_ease] [&_>_a:hover]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_a:focus-visible]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] [&_>_img]:[max-width:min(100%,_28rem)] [&_>_img]:[border-radius:1rem] [&_>_img]:[box-shadow:0_1rem_2.5rem_rgba(0,_0,_0,_0.2)] [&_dl]:[display:grid] [&_dl]:[grid-template-columns:repeat(auto-fit,_minmax(9rem,_1fr))] [&_dl]:[gap:1rem] [&_dt]:[color:var(--app-muted)] [&_dt]:[font-size:0.85rem] [&_dd]:[margin:0.25rem_0_0] [&_dd]:[font-weight:700]">
       <Link to={seriesPath}>← {t("backToSeries")}</Link>
       <h1>{routeData.title}</h1>
       <h2>{routeData.episode.title || t("episode", { number: episodeNumber })}</h2>
-      <p className="episode-player__meta">
+      <p className="episode-player__meta [display:flex] [flex-wrap:wrap] [gap:0.75rem] [color:var(--app-muted)]">
         {t(`audio${validAudio[0].toUpperCase()}${validAudio.slice(1)}`)}
         {routeData.episode.airDate && (
           <time dateTime={routeData.episode.airDate}>
@@ -545,8 +545,8 @@ function EpisodePlayer() {
       {fallbackMessage && (
         <p role="status">{fallbackMessage}</p>
       )}
-      <section className="episode-player__screen">
-        <div className="episode-player__language-controls">
+      <section className="episode-player__screen [padding:clamp(0.5rem,_1.5vw,_1rem)] [&_iframe]:[display:block] [&_iframe]:[width:100%] [&_iframe]:[aspect-ratio:16_/_9] [&_iframe]:[border:0] [&_iframe]:[background:#000] [&_video]:[display:block] [&_video]:[width:100%] [&_video]:[aspect-ratio:16_/_9] [&_video]:[border:0] [&_video]:[background:#000]">
+        <div className="episode-player__language-controls [display:flex] [flex-wrap:wrap] [gap:0.75rem_1rem] [margin-bottom:0.75rem] [&_label]:[display:grid] [&_label]:[gap:0.3rem] [&_p]:[margin:0] [&_p]:[color:var(--app-muted)]">
           {audioLanguages.length > 0 ? (
             <label>
               {t("audioLanguage")}
@@ -612,7 +612,7 @@ function EpisodePlayer() {
             )}
             {filteredSources.length > 1 && (
               <div
-                className="episode-player__sources"
+                className="episode-player__sources [display:flex] [flex-wrap:wrap] [gap:0.5rem] [margin-block:0.75rem]"
                 role="group"
                 aria-label={t("videoServers")}
               >
@@ -644,7 +644,7 @@ function EpisodePlayer() {
             />
             {selectedTrack.embeds.length > 1 && (
               <div
-                className="episode-player__sources"
+                className="episode-player__sources [display:flex] [flex-wrap:wrap] [gap:0.5rem] [margin-block:0.75rem]"
                 role="group"
                 aria-label={t("videoServers")}
               >
@@ -669,7 +669,7 @@ function EpisodePlayer() {
           </p>
         )}
       </section>
-      <section className="episode-player__episodes">
+      <section className="episode-player__episodes [margin-top:1.25rem]">
         <h2>{t("episodes")}</h2>
         {languageScanLoading && (
           <p role="status">
@@ -688,7 +688,7 @@ function EpisodePlayer() {
         )}
         {!languageScanLoading && visibleVersionChoices.length > 0 ? (
           <>
-            <ol className="episode-player__list">
+            <ol className={"episode-player__list [display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:0.65rem] [margin:0] [padding:0] [list-style:none] [&_a]:[display:block] [&_a]:[height:100%] [&_a]:[border:1px_solid_color-mix(in_srgb,_var(--app-muted)_24%,_transparent)] [&_a]:[border-radius:5px] [&_a]:[padding:0.5rem] [&_a]:[color:var(--app-text)] [&_a]:[text-decoration:none] [&_a[aria-current=\"page\"}]]:[border-color:var(--app-primary)] [&_a[aria-current=\"page\"]]:[background:color-mix(in_srgb,_var(--app-primary)_12%,_var(--app-surface))] max-[600px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))]"}>
               {visibleChoices.map(({ number, choice }) => {
                 const { provider, episode: item } = choice;
                 return (
@@ -697,7 +697,7 @@ function EpisodePlayer() {
                       aria-current={item.number === episodeNumber ? "page" : undefined}
                       to={`/animes/${encodeURIComponent(routeData.title)}/series/${id}/episode/${provider}/${item.audio}/${item.number}`}
                     >
-                      <div className="anime-episode-card__thumbnail">
+                      <div className="anime-episode-card__thumbnail [position:relative] [width:100%] [aspect-ratio:2_/_1] [overflow:hidden] [border-radius:4px] [background:var(--app-surface)] [&_>_img]:[position:absolute] [&_>_img]:[inset:0] [&_>_img]:[width:100%] [&_>_img]:[height:100%] [&_>_img]:[object-fit:cover]">
                         {item.image && (
                           <img
                             src={item.image}
@@ -706,7 +706,7 @@ function EpisodePlayer() {
                             decoding="async"
                           />
                         )}
-                        <span className="anime-episode-card__details">
+                        <span className="anime-episode-card__details [position:absolute] [inset:auto_0_0] [display:grid] [min-width:0] [gap:0.2rem] [padding:1.8rem_0.75rem_0.65rem] [background:linear-gradient(transparent,_rgb(0_0_0_/_82%))] [color:#fff] [&_>_*]:[max-width:100%] [&_>_*]:[overflow-wrap:anywhere]">
                           <strong>{t("episode", { number: item.number })}</strong>
                           {item.airDate && (
                             <time dateTime={item.airDate}>
@@ -724,7 +724,7 @@ function EpisodePlayer() {
             </ol>
             {pageCount > 1 && (
               <nav
-                className="media-catalog__pagination"
+                className={"media-catalog__pagination [background:var(--app-surface)] [color:var(--app-text)] [display:flex] [flex-wrap:wrap] [align-items:center] [gap:0.65rem] [justify-content:center] [margin-top:1.5rem] [&_button[aria-current=\"page\"}]]:[font-weight:700] [&_button[aria-current=\"page\"]]:[outline:2px_solid_currentColor] [&_button]:[border-color:color-mix(in_srgb,_var(--app-primary)_28%,_transparent)] [&_button]:[border-radius:0.75rem] [&_button]:[padding:0.65rem_0.95rem] [&_button]:[background:color-mix(in_srgb,_var(--app-primary)_10%,_var(--app-surface))] [&_button]:[font-weight:650] [&_button]:[transition:background-color_160ms_ease,_transform_160ms_ease] [&_button:not(:disabled):hover]:[background:color-mix(in_srgb,_var(--app-primary)_22%,_var(--app-surface))] [&_button:not(:disabled):hover]:[transform:translateY(-1px)] [border-radius:5px]"}
                 aria-label={t("episodes")}
               >
                 <button

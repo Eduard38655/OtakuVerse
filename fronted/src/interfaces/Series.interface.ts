@@ -195,6 +195,15 @@ export interface MangaFormatDetail {
   startDate?: SeriesDate | null;
   endDate?: SeriesDate | null;
   siteUrl?: string;
+  recommendations?: MangaFormatRecommendation[];
+}
+
+export interface MangaFormatRecommendation {
+  id: number;
+  title: string;
+  poster?: string;
+  format?: string;
+  countryOfOrigin?: string | null;
 }
 
 export interface SeriesDetail extends Series {

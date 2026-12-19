@@ -14,6 +14,10 @@ void i18n.use(LanguageDetector).use(initReactI18next).init({
         goToSlide: "Go to slide",
         openSidebar: "Open navigation",
         closeSidebar: "Close navigation",
+        footerTagline: "Your universe for anime, manga, and more.",
+        footerExplore: "Explore",
+        footerNavigation: "Footer navigation",
+        footerCopyright: "© {{year}} OtakuVerse. All rights reserved.",
         anime: "Anime",
         seoSections: {
           anime: {
@@ -296,6 +300,10 @@ void i18n.use(LanguageDetector).use(initReactI18next).init({
         goToSlide: "Ir a la diapositiva",
         openSidebar: "Abrir navegación",
         closeSidebar: "Cerrar navegación",
+        footerTagline: "Tu universo de anime, manga y mucho más.",
+        footerExplore: "Explora",
+        footerNavigation: "Navegación del pie de página",
+        footerCopyright: "© {{year}} OtakuVerse. Todos los derechos reservados.",
         anime: "Anime",
         seoSections: {
           anime: {

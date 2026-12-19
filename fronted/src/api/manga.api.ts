@@ -8,9 +8,8 @@ import type {
   MangaDetail,
   MangaGenre,
 } from "../interfaces/manga.interface";
+import { API_URL } from "./baseUrl";
 import { cachedRequest, fetchJson } from "./request-cache";
-
-const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
 
 interface ApiResponse<T> {
   success: boolean;
