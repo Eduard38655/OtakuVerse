@@ -1,17 +1,56 @@
 
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import type { MangaCategory } from "../../api/manga.api";
-import { getMangaDetails } from "../../api/manga.api";
-import type { MangaChapter } from "../../interfaces/manga.interface";
+import {
+  getMangaDetails,
+  getMangaProviderChapterList,
+  type MangaCategory,
+} from "../../api/manga.api";
+import type {
+  MangaChapter,
+  MangaChapterProviderName,
+} from "../../interfaces/manga.interface";
 import { useMangaStore } from "../../store/useManga.store";
+import { ReaderPageSkeleton } from "../Commun/LoadingSkeleton";
 
 interface ChapterOption {
   id: string;
   title: string;
   label: string;
+  number?: number | null;
+  order?: number;
+  provider?: MangaChapterProviderName;
+  mangaId?: string;
+  token?: string;
+}
+
+const mangaChapterProviders: MangaChapterProviderName[] = [
+  "mangaball",
+  "allmanga",
+  "atsu",
+  "mangapill",
+  "flamecomics",
+];
+
+function isMangaChapterProvider(
+  value: string,
+): value is MangaChapterProviderName {
+  return mangaChapterProviders.some((provider) => provider === value);
+}
+
+function translationMatchesLanguage(
+  language: string | undefined,
+  selectedLanguage: string,
+) {
+  const value = language?.trim().toLowerCase() ?? "";
+  return selectedLanguage === "es"
+    ? value === "es" ||
+        value.startsWith("es-") ||
+        value.includes("spanish") ||
+        value.includes("español")
+    : value === "en" || value.startsWith("en-") || value.includes("english");
 }
 
 const mangaCategories: readonly MangaCategory[] = [
@@ -21,6 +60,23 @@ const mangaCategories: readonly MangaCategory[] = [
   "comics",
 ];
 
+function preferredTranslation(
+  translations: MangaChapter["translations"],
+  language: string,
+) {
+  const exact = translations.find((translation) =>
+    translationMatchesLanguage(translation.language, language),
+  );
+  if (exact) return exact;
+  return [...translations].sort((first, second) => {
+    const firstDate = first.date ? new Date(first.date).getTime() : Number.NaN;
+    const secondDate = second.date ? new Date(second.date).getTime() : Number.NaN;
+    if (Number.isNaN(firstDate)) return Number.isNaN(secondDate) ? 0 : 1;
+    if (Number.isNaN(secondDate)) return -1;
+    return secondDate - firstDate;
+  })[0];
+}
+
 function ReadChapter() {
   const { t, i18n } = useTranslation();
   const { nombre, id, chapter } = useParams<{
@@ -28,22 +84,113 @@ function ReadChapter() {
     id: string;
     chapter: string;
   }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const loadChapter = useMangaStore((state) => state.loadChapter);
+  const requestedProvider = searchParams.get("provider");
+  const chapterProvider =
+    requestedProvider === null
+      ? "mangaball"
+      : isMangaChapterProvider(requestedProvider)
+        ? requestedProvider
+        : null;
+  const sourceMangaId = searchParams.get("mangaId");
+  const sourceToken = searchParams.get("token") ?? undefined;
+  const sourceLanguage = searchParams.get("lang") ?? undefined;
+  const requestedReturnTo = searchParams.get("returnTo");
+  const returnTo =
+    requestedReturnTo &&
+    /^\/(?:novelas|webtoons)\/[^/?#]+$/.test(requestedReturnTo)
+      ? requestedReturnTo
+      : null;
   const selectedChapter = useMangaStore((state) => state.selectedChapter);
   const loading = useMangaStore((state) => state.loading);
   const error = useMangaStore((state) => state.error);
   const requestedCategory = searchParams.get("type");
-  const category = mangaCategories.find(
-    (mangaCategory) => mangaCategory === requestedCategory,
-  ) ?? "manga";
+  const category =
+    requestedCategory === "adult"
+      ? "adult"
+      : mangaCategories.find(
+            (mangaCategory) => mangaCategory === requestedCategory,
+          ) ?? "manga";
+  const requestedChapterPage = Number(searchParams.get("chaptersPage") ?? "1");
+  const chapterPage =
+    Number.isInteger(requestedChapterPage) && requestedChapterPage > 0
+      ? requestedChapterPage
+      : 1;
+  const requestedReaderLanguage =
+    searchParams.get("lang") ??
+    (selectedChapter?.chapter_language?.toLowerCase().startsWith("es")
+      ? "es"
+      : selectedChapter?.chapter_language
+        ? "en"
+        : i18n.resolvedLanguage ?? "en");
+  const readerLanguage = requestedReaderLanguage.toLowerCase().startsWith("es")
+    ? "es"
+    : "en";
   const [chapterList, setChapterList] = useState<MangaChapter[]>([]);
+  const [chapterPageCount, setChapterPageCount] = useState(1);
   const [chapterListError, setChapterListError] = useState<string | null>(null);
+  const [verifiedContent, setVerifiedContent] = useState<{
+    titleId: string;
+    category: string;
+    title: string;
+    status: "allowed" | "restricted";
+  } | null>(null);
+  const [languageNotice, setLanguageNotice] = useState<string | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  const readerRef = useRef<HTMLElement | null>(null);
+  const verification =
+    selectedChapter &&
+    verifiedContent &&
+    verifiedContent.titleId === selectedChapter.title_id &&
+    verifiedContent.category === category
+      ? verifiedContent
+      : null;
+  const contentStatus = verification?.status ?? "checking";
+  const contentTitle = verification?.title ?? nombre ?? "";
 
   useEffect(() => {
-    if (id) void loadChapter(id);
-  }, [id, loadChapter]);
+    const updateScrollTopVisibility = () => {
+      setShowScrollTop(window.scrollY > 320);
+    };
+
+    updateScrollTopVisibility();
+    window.addEventListener("scroll", updateScrollTopVisibility, { passive: true });
+    return () => window.removeEventListener("scroll", updateScrollTopVisibility);
+  }, []);
+
+  useEffect(() => {
+    const updateFullscreen = () => {
+      setIsFullscreen(document.fullscreenElement === readerRef.current);
+    };
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    return () => document.removeEventListener("fullscreenchange", updateFullscreen);
+  }, []);
+
+  useEffect(() => {
+    if (!id || !chapterProvider) return;
+    const source =
+      chapterProvider !== "mangaball" && sourceMangaId
+        ? {
+            provider: chapterProvider,
+            mangaId: sourceMangaId,
+            chapterId: id,
+            token: sourceToken,
+            language: sourceLanguage,
+          }
+        : undefined;
+    void loadChapter(id, source);
+  }, [
+    chapterProvider,
+    id,
+    loadChapter,
+    sourceLanguage,
+    sourceMangaId,
+    sourceToken,
+  ]);
 
   useEffect(() => {
     const selectedMangaId = selectedChapter?.title_id;
@@ -54,18 +201,80 @@ function ReadChapter() {
 
     async function loadChapterList() {
       try {
-        const language =
-          selectedChapter?.chapter_language ?? i18n.resolvedLanguage ?? "en";
-        const manga = await getMangaDetails(mangaId, language);
-        if (active) {
-          setChapterList(manga.chapters.all_chapters);
-          setChapterListError(null);
+        if (!chapterProvider) {
+          setVerifiedContent({
+            titleId: mangaId,
+            category,
+            title: nombre ?? "",
+            status: "restricted",
+          });
+          setChapterListError(t("chapterNotFound"));
+          return;
         }
-      } catch (cause: unknown) {
-        if (active) {
-          setChapterListError(
-            cause instanceof Error ? cause.message : t("unknownError"),
+        if (chapterProvider !== "mangaball") {
+          if (!sourceMangaId || category === "adult") {
+            setVerifiedContent({
+              titleId: mangaId,
+              category,
+              title: nombre ?? "",
+              status: "restricted",
+            });
+            setChapterListError(t("adultContentRestricted"));
+            return;
+          }
+          const chapters = await getMangaProviderChapterList(
+            chapterProvider,
+            sourceMangaId,
           );
+          if (active) {
+            setVerifiedContent({
+              titleId: mangaId,
+              category,
+              title: nombre ?? "",
+              status: "allowed",
+            });
+            setChapterList(chapters);
+            setChapterPageCount(1);
+            setChapterListError(null);
+            setLanguageNotice(null);
+          }
+          return;
+        }
+        const manga = await getMangaDetails(mangaId, "all", chapterPage, 30);
+        if (active) {
+          const isAllowed =
+            category === "adult"
+              ? manga.is18plus === true
+              : manga.is18plus !== true;
+          setVerifiedContent({
+            titleId: mangaId,
+            category,
+            title: manga.title,
+            status: isAllowed ? "allowed" : "restricted",
+          });
+          if (!isAllowed) {
+            setChapterList([]);
+            setChapterListError(
+              manga.is18plus === true
+                ? t("adultContentRestricted")
+                : t("notAdultContent"),
+            );
+            return;
+          }
+          setChapterList(manga.chapters.all_chapters);
+          setChapterPageCount(manga.chapters.total_pages ?? 1);
+          setChapterListError(null);
+          setLanguageNotice(null);
+        }
+      } catch {
+        if (active) {
+          setVerifiedContent({
+            titleId: mangaId,
+            category,
+            title: nombre ?? "",
+            status: "restricted",
+          });
+          setChapterListError(t("catalogUnavailable"));
         }
       }
     }
@@ -76,114 +285,364 @@ function ReadChapter() {
       active = false;
     };
   }, [
-    i18n.resolvedLanguage,
-    selectedChapter?.chapter_language,
+    chapterPage,
+    category,
+    nombre,
     selectedChapter?.title_id,
+    chapterProvider,
+    sourceMangaId,
     t,
   ]);
 
-  if (!id) return <p role="alert">{t("chapterNotFound")}</p>;
-  if (loading) return <p>{t("loadingChapter")}</p>;
-  if (error) return <p role="alert">{error}</p>;
-  if (!selectedChapter) return <p>{t("chapterNotFound")}</p>;
+  if (!id) return <main className="page-shell"><p role="alert">{t("chapterNotFound")}</p></main>;
+  if (!chapterProvider) {
+    return <main className="page-shell"><p role="alert">{t("chapterNotFound")}</p></main>;
+  }
+  if (loading) return <main className="page-shell chapter-reader"><ReaderPageSkeleton /></main>;
+  if (error) return <main className="page-shell"><p role="status">{t("catalogUnavailable")}</p></main>;
+  if (!selectedChapter) return <main className="page-shell"><p>{t("chapterNotFound")}</p></main>;
 
   const title =
     chapter ??
     t("chapter", { number: selectedChapter.chapter_number ?? "" });
-  const chapterOptions: ChapterOption[] = chapterList.flatMap(
-    (chapterItem, chapterIndex) =>
-      chapterItem.translations.map((translation) => {
-        const chapterTitle =
-          translation.name ??
-          chapterItem.title ??
-          t("chapter", { number: chapterItem.number ?? chapterIndex + 1 });
-        const chapterLabel =
-          chapterItem.number !== undefined
-            ? t("chapter", { number: chapterItem.number })
-            : chapterTitle;
+  function makeChapterOptions(chapters: MangaChapter[]): ChapterOption[] {
+    return chapters
+      .flatMap((chapterItem, chapterIndex) => {
+        const translation =
+          chapterItem.translations.find((item) => item.id_chapter === id) ??
+          preferredTranslation(chapterItem.translations, readerLanguage);
+        if (!translation) return [];
 
-        return {
-          id: translation.id_chapter,
-          title: chapterTitle,
-          label:
-            chapterLabel === chapterTitle
-              ? chapterLabel
-              : `${chapterLabel} — ${chapterTitle}`,
-        };
-      }),
-  );
+        const rawNumber = chapterItem.number;
+        const parsedNumber =
+          rawNumber === undefined ? Number.NaN : Number.parseFloat(String(rawNumber));
+        const chapterLabel = t("chapter", {
+          number: rawNumber ?? chapterIndex + 1,
+        });
+
+        return [
+          {
+            id: translation.id_chapter,
+            title: chapterLabel,
+            label: chapterLabel,
+            number: Number.isFinite(parsedNumber) ? parsedNumber : null,
+            order: chapterIndex,
+            provider: translation.provider,
+            mangaId: translation.mangaId,
+            token: translation.token,
+          },
+        ];
+      })
+      .sort((first, second) => {
+        if (first.number == null) {
+          return second.number == null
+            ? (first.order ?? 0) - (second.order ?? 0)
+            : 1;
+        }
+        if (second.number == null) return -1;
+        return (
+          first.number - second.number ||
+          (first.order ?? 0) - (second.order ?? 0)
+        );
+      });
+  }
+  const chapterOptions = makeChapterOptions(chapterList);
   const selectedIndex = chapterOptions.findIndex((option) => option.id === id);
   const nextChapter =
-    selectedIndex > 0 ? chapterOptions[selectedIndex - 1] : undefined;
+    selectedIndex >= 0 && selectedIndex < chapterOptions.length - 1
+      ? chapterOptions[selectedIndex + 1]
+      : undefined;
   const previousChapter =
-    selectedIndex >= 0 ? chapterOptions[selectedIndex + 1] : undefined;
+    selectedIndex > 0 ? chapterOptions[selectedIndex - 1] : undefined;
 
-  function navigateToChapter(option: ChapterOption) {
+  function navigateToChapter(
+    option: ChapterOption,
+    language = readerLanguage,
+    page = chapterPage,
+  ) {
+    const params = new URLSearchParams({
+      type: category,
+      lang: language,
+      chaptersPage: String(page),
+    });
+    const provider = option.provider ?? chapterProvider;
+    const mangaId = option.mangaId ?? sourceMangaId;
+    const token = option.token ?? sourceToken;
+    if (provider) params.set("provider", provider);
+    if (mangaId) params.set("mangaId", mangaId);
+    if (token) params.set("token", token);
+    if (returnTo) params.set("returnTo", returnTo);
     navigate(
-      `/${encodeURIComponent(nombre ?? "")}/read/${encodeURIComponent(option.id)}/${encodeURIComponent(option.title)}?type=${category}`,
+      `/${encodeURIComponent(nombre ?? "")}/read/${encodeURIComponent(option.id)}/${encodeURIComponent(option.label)}?${params}`,
+    );
+  }
+  async function navigateAdjacentChapter(direction: 1 | -1) {
+    const adjacent = direction === 1 ? nextChapter : previousChapter;
+    if (adjacent) {
+      navigateToChapter(adjacent);
+      return;
+    }
+
+    const mangaId = selectedChapter?.title_id;
+    if (selectedIndex < 0 || mangaId === undefined) return;
+    if (chapterProvider !== "mangaball") return;
+
+    try {
+      const pageStep = direction === 1 ? -1 : 1;
+      for (
+      let targetPage = chapterPage + pageStep;
+      targetPage >= 1 && targetPage <= chapterPageCount;
+      targetPage += pageStep
+      ) {
+        const manga = await getMangaDetails(
+          String(mangaId),
+          "all",
+          targetPage,
+          30,
+        );
+        const options = makeChapterOptions(manga.chapters.all_chapters);
+        const option =
+          direction === 1 ? options[0] : options[options.length - 1];
+        if (option) {
+          navigateToChapter(option, readerLanguage, targetPage);
+          return;
+        }
+      }
+    } catch {
+      setChapterListError(t("catalogUnavailable"));
+    }
+  }
+  const selectedChapterAvailable = selectedChapter.images.length > 0;
+  const actualChapterLanguage = selectedChapter.chapter_language;
+  const languageFallbackNotice =
+    actualChapterLanguage &&
+    !translationMatchesLanguage(actualChapterLanguage, readerLanguage)
+      ? t("chapterLanguageFallback", { language: actualChapterLanguage })
+      : null;
+
+  if (contentStatus === "checking") {
+    return (
+      <main className="page-shell chapter-reader">
+        <ReaderPageSkeleton />
+      </main>
     );
   }
 
+  if (contentStatus === "restricted") {
+    return (
+      <main className="page-shell">
+        <p role="alert">{chapterListError ?? t("adultContentRestricted")}</p>
+        <Link to="/adulto">{t("adultCategory")}</Link>
+      </main>
+    );
+  }
+
+  const detailPath =
+    chapterProvider === "mangaball"
+      ? `/${encodeURIComponent(nombre ?? contentTitle)}/details/${encodeURIComponent(selectedChapter.title_id)}?type=${category}`
+      : returnTo ?? "/novelas";
+
+  async function toggleReaderFullscreen() {
+    const reader = readerRef.current;
+    if (!reader) return;
+    setFullscreenError(null);
+    try {
+      if (document.fullscreenElement === reader) {
+        await document.exitFullscreen();
+      } else {
+        await reader.requestFullscreen();
+      }
+    } catch {
+      setFullscreenError(t("fullscreenUnavailable"));
+    }
+  }
+
   return (
-    <main>
-      <Link to={`/${category}`}>{t("backToMangas")}</Link>
-      <h1>{title}</h1>
+    <main ref={readerRef} className="page-shell chapter-reader">
       {chapterListError && <p role="alert">{chapterListError}</p>}
-      <div>
-        <button
-          type="button"
-          disabled={!nextChapter}
-          onClick={() => nextChapter && navigateToChapter(nextChapter)}
-        >
-          {t("nextChapter")}
-        </button>
-        <select
-          aria-label={t("selectChapter")}
-          value={id}
-          onChange={(event) => {
-            const option = chapterOptions.find(
-              (chapterOption) => chapterOption.id === event.target.value,
-            );
-            if (option) navigateToChapter(option);
-          }}
-        >
-          <option value="" disabled>
-            {t("selectChapter")}
-          </option>
-          {chapterOptions.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
+      <div className="chapter-reader__controls">
+        <Link className="chapter-reader__back" to={detailPath}>
+          ← {contentTitle}
+        </Link>
+        <div className="chapter-reader__navigation">
+          <button
+            type="button"
+            className="chapter-reader__arrow"
+            aria-label={t("previousChapter")}
+            disabled={!previousChapter && (selectedIndex < 0 || chapterPage >= chapterPageCount)}
+            onClick={() => void navigateAdjacentChapter(-1)}
+          >
+            ←
+          </button>
+          <select
+            aria-label={t("selectChapter")}
+            value={id}
+            onChange={(event) => {
+              const option = chapterOptions.find(
+                (chapterOption) => chapterOption.id === event.target.value,
+              );
+              if (option) navigateToChapter(option);
+            }}
+          >
+            {!chapterOptions.some((option) => option.id === id) && (
+              <option value={id} disabled>
+                {t("chapter", {
+                  number: selectedChapter.chapter_number ?? "",
+                })}
+              </option>
+            )}
+            <option value="" disabled>
+              {t("selectChapter")}
             </option>
-          ))}
-        </select>
+            {chapterOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="chapter-reader__arrow"
+            aria-label={t("nextChapter")}
+            disabled={!nextChapter && (selectedIndex < 0 || chapterPage <= 1)}
+            onClick={() => void navigateAdjacentChapter(1)}
+          >
+            →
+          </button>
+        </div>
         <button
           type="button"
-          disabled={!previousChapter}
-          onClick={() =>
-            previousChapter && navigateToChapter(previousChapter)
-          }
+          className="chapter-reader__fullscreen"
+          aria-label={t(isFullscreen ? "exitFullscreen" : "enterFullscreen")}
+          aria-pressed={isFullscreen}
+          onClick={() => void toggleReaderFullscreen()}
         >
-          {t("previousChapter")}
+          <span aria-hidden="true">⛶</span>
         </button>
       </div>
-      {selectedChapter.chapter_volume && (
-        <p>
-          {t("volume")}: {selectedChapter.chapter_volume}
-        </p>
+      {fullscreenError && <p role="alert">{fullscreenError}</p>}
+      <div className="chapter-reader__language">
+        <label>
+          {t("language")}
+          <select
+            value={readerLanguage.startsWith("es") ? "es" : "en"}
+            onChange={(event) => {
+              const nextLanguage = event.target.value;
+              const matchingChapter = chapterList.find((chapterItem) =>
+                chapterItem.translations.some(
+                  (translation) => translation.id_chapter === id,
+                ),
+              );
+              const translation = matchingChapter
+                ? preferredTranslation(
+                    matchingChapter.translations,
+                    nextLanguage,
+                  )
+                : undefined;
+              if (matchingChapter && translation) {
+                const chapterTitle =
+                  matchingChapter.number !== undefined
+                    ? t("chapter", { number: matchingChapter.number })
+                    : matchingChapter.title ??
+                      t("chapter", { number: "" });
+                if (
+                  !translationMatchesLanguage(
+                    translation.language,
+                    nextLanguage,
+                  )
+                ) {
+                  setLanguageNotice(
+                    t("chapterLanguageFallback", {
+                      language: translation.language ?? t("unknownLanguage"),
+                    }),
+                  );
+                } else {
+                  setLanguageNotice(null);
+                }
+                navigateToChapter(
+                  {
+                    id: translation.id_chapter,
+                    title: translation.name ?? chapterTitle,
+                    label: chapterTitle,
+                    provider: translation.provider,
+                    mangaId: translation.mangaId,
+                    token: translation.token,
+                  },
+                  nextLanguage,
+                );
+                return;
+              }
+              setLanguageNotice(t("chapterLanguageUnavailableWithFallback"));
+              setSearchParams((current) => {
+                const next = new URLSearchParams(current);
+                next.set("lang", nextLanguage);
+                return next;
+              });
+            }}
+          >
+            <option value="es">{t("spanish")}</option>
+            <option value="en">{t("english")}</option>
+          </select>
+        </label>
+        {chapterPageCount > 1 && (
+          <label>
+            {t("chapterPagination")}
+            <select
+              aria-label={t("chapterPagination")}
+              value={chapterPage}
+              onChange={(event) =>
+                setSearchParams((current) => {
+                  const next = new URLSearchParams(current);
+                  next.set("chaptersPage", event.target.value);
+                  return next;
+                })
+              }
+            >
+              {Array.from({ length: chapterPageCount }, (_, index) => (
+                <option key={index + 1} value={index + 1}>
+                  {t("pageOf", { page: index + 1, total: chapterPageCount })}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {(languageNotice || languageFallbackNotice) && (
+        <p role="status">{languageNotice ?? languageFallbackNotice}</p>
       )}
-      {selectedChapter.chapter_language && (
-        <p>
-          {t("language")}: {selectedChapter.chapter_language}
-        </p>
+      {selectedChapterAvailable ? (
+        <>
+          {selectedChapter.chapter_volume && (
+            <p>
+              {t("volume")}: {selectedChapter.chapter_volume}
+            </p>
+          )}
+          <div className="chapter-reader__pages">
+            {selectedChapter.images.map((image, index) => (
+              <img
+                key={image}
+                src={image}
+                alt={`${title} — ${t("pageNumber", { number: index + 1 })}`}
+                loading="lazy"
+              />
+            ))}
+          </div>
+        </>
+      ) : (
+        <p role="status">{t("chapterEmpty")}</p>
       )}
-      {selectedChapter.images.map((image, index) => (
-        <img
-          key={image}
-          src={image}
-          alt={`${title} — ${t("pageNumber", { number: index + 1 })}`}
-          loading="lazy"
-        />
-      ))}
+      <div className="chapter-reader__floating-controls">
+        {showScrollTop && (
+          <button
+            type="button"
+            className="chapter-reader__top"
+            aria-label={t("backToTop")}
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          >
+            <span aria-hidden="true">↑</span>
+          </button>
+        )}
+      </div>
     </main>
   );
 }

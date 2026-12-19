@@ -12,16 +12,22 @@ import "./MediaCatalog.css";
 
 interface CarouselProps {
   label: string;
+  heading?: string;
   previousLabel: string;
   nextLabel: string;
   children: ReactNode;
+  showControls?: boolean;
+  wide?: boolean;
 }
 
 function Carousel({
   label,
+  heading,
   previousLabel,
   nextLabel,
   children,
+  showControls = true,
+  wide = false,
 }: CarouselProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const firstGroupRef = useRef<HTMLDivElement>(null);
@@ -53,8 +59,8 @@ function Carousel({
     setViewportMaxWidth((current) =>
       current === maxWidth ? current : maxWidth,
     );
-    viewport.scrollLeft = width;
-  }, []);
+    viewport.scrollLeft = showControls ? width : 0;
+  }, [showControls]);
 
   useLayoutEffect(() => {
     measure();
@@ -101,7 +107,7 @@ function Carousel({
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport || items.length < 2 || hovered || focused || interacting || reducedMotion) {
+    if (!showControls || !viewport || items.length < 2 || hovered || focused || interacting || reducedMotion) {
       return;
     }
 
@@ -117,12 +123,12 @@ function Carousel({
 
     frame = window.requestAnimationFrame(advance);
     return () => window.cancelAnimationFrame(frame);
-  }, [focused, hovered, interacting, items.length, reducedMotion]);
+  }, [focused, hovered, interacting, items.length, reducedMotion, showControls]);
 
   const handleScroll = () => {
     const viewport = viewportRef.current;
     const groupWidth = groupWidthRef.current;
-    if (!viewport || groupWidth <= 0) return;
+    if (!showControls || !viewport || groupWidth <= 0) return;
 
     if (viewport.scrollLeft < groupWidth * 0.5) {
       viewport.scrollLeft += groupWidth;
@@ -153,7 +159,7 @@ function Carousel({
 
   return (
     <div
-      className="media-carousel"
+      className={`media-carousel${showControls ? "" : " media-carousel--static"}${wide ? " media-carousel--wide" : ""}`}
       style={{ maxWidth: viewportMaxWidth }}
       role="region"
       aria-label={label}
@@ -166,28 +172,57 @@ function Carousel({
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={handleBlur}
     >
-      <button
-        className="media-carousel__control media-carousel__control--previous"
-        type="button"
-        aria-label={previousLabel}
-        onClick={() => scrollOneCard(-1)}
-        disabled={items.length < 2}
-      >
-        <span aria-hidden="true">‹</span>
-      </button>
+      {heading && (
+        <div className="media-carousel__heading-row">
+          <h2>{heading}</h2>
+          {showControls && (
+            <div className="media-carousel__heading-controls">
+              <button
+                className="media-carousel__control media-carousel__control--compact"
+                type="button"
+                aria-label={previousLabel}
+                onClick={() => scrollOneCard(-1)}
+                disabled={items.length < 2}
+              >
+                <span aria-hidden="true">‹</span>
+              </button>
+              <button
+                className="media-carousel__control media-carousel__control--compact"
+                type="button"
+                aria-label={nextLabel}
+                onClick={() => scrollOneCard(1)}
+                disabled={items.length < 2}
+              >
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {showControls && !heading && (
+        <button
+          className="media-carousel__control media-carousel__control--previous"
+          type="button"
+          aria-label={previousLabel}
+          onClick={() => scrollOneCard(-1)}
+          disabled={items.length < 2}
+        >
+          <span aria-hidden="true">‹</span>
+        </button>
+      )}
       <div
         className="media-carousel__viewport"
         ref={viewportRef}
         onScroll={handleScroll}
         tabIndex={0}
       >
-        {[0, 1, 2].map((groupIndex) => (
+        {(showControls ? [0, 1, 2] : [0]).map((groupIndex) => (
           <div
             className="media-carousel__group"
             key={groupIndex}
             ref={groupIndex === 0 ? firstGroupRef : undefined}
-            aria-hidden={groupIndex !== 1}
-            inert={groupIndex !== 1}
+            aria-hidden={showControls && groupIndex !== 1}
+            inert={showControls && groupIndex !== 1}
           >
             {items.map((item, itemIndex) => (
               <div className="media-carousel__item" key={itemIndex}>
@@ -197,15 +232,17 @@ function Carousel({
           </div>
         ))}
       </div>
-      <button
-        className="media-carousel__control media-carousel__control--next"
-        type="button"
-        aria-label={nextLabel}
-        onClick={() => scrollOneCard(1)}
-        disabled={items.length < 2}
-      >
-        <span aria-hidden="true">›</span>
-      </button>
+      {showControls && !heading && (
+        <button
+          className="media-carousel__control media-carousel__control--next"
+          type="button"
+          aria-label={nextLabel}
+          onClick={() => scrollOneCard(1)}
+          disabled={items.length < 2}
+        >
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
     </div>
   );
 }

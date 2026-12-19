@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import type { MangaCategory } from "../api/manga.api";
 import {
+    getAdultMangas,
     getBrowseMangas,
     getChapterRead,
+    getMangaProviderChapterRead,
     getMangaDetails,
     searchMangas
 } from "../api/manga.api";
@@ -11,6 +13,7 @@ import type {
     MangaChapter,
     MangaChapterRead,
     MangaDetail,
+    MangaProviderChapterSource,
 } from "../interfaces/manga.interface";
 
 interface MangaStoreState {
@@ -26,10 +29,13 @@ interface MangaStoreState {
 
   
   mangaPaginados: (query: string, page?: number, pageSize?: number, tipo?: MangaCategory) => Promise<void>;
-  mangaDetails: (slug: string, language?: string) => Promise<void>;
+  mangaDetails: (slug: string, language?: string, page?: number) => Promise<void>;
   homeMangas: (limit?: number, tipo?: MangaCategory) => Promise<void>;
-  loadChapter: (chapterId: string) => Promise<void>;
-  mangaRecomendaciones: (slug: string, language?: string, tipo?: MangaCategory) => Promise<void>;
+  loadChapter: (
+    chapterId: string,
+    source?: MangaProviderChapterSource,
+  ) => Promise<void>;
+  mangaRecomendaciones: (slug: string, language?: string, tipo?: MangaCategory | "adult") => Promise<void>;
 }
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -77,7 +83,7 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
     }
   },
 
-  mangaDetails: async (slug, language = "en") => {
+  mangaDetails: async (slug, language = "en", page = 1) => {
     set({
       loading: true,
       error: null,
@@ -86,10 +92,7 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
       selectedChapter: null,
     });
     try {
-      let manga = await getMangaDetails(slug, language);
-      if (manga.chapters.all_chapters.length === 0 && language !== "en") {
-        manga = await getMangaDetails(slug, "en");
-      }
+      const manga = await getMangaDetails(slug, language, page, 30);
       set({
         selectedManga: manga,
         mangaChapterList: manga.chapters.all_chapters,
@@ -101,10 +104,12 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
     }
   },
 
-  loadChapter: async (chapterId) => {
+  loadChapter: async (chapterId, source) => {
     set({ loading: true, error: null, selectedChapter: null });
     try {
-      const chapter = await getChapterRead(chapterId);
+      const chapter = source
+        ? await getMangaProviderChapterRead(source)
+        : await getChapterRead(chapterId);
       set({ selectedChapter: chapter });
     } catch (error) {
       set({ error: getErrorMessage(error, "Error al cargar el capítulo") });
@@ -121,8 +126,28 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
     });
     try {
       const currentManga = await getMangaDetails(slug, language);
-      const candidates = (await getBrowseMangas(tipo, 1, 100)).filter(
-        (manga) => manga._id !== currentManga._id && manga.is18plus === false,
+      const candidates =
+        tipo === "adult"
+          ? await getAdultMangas(
+              "popular",
+              currentManga.originalLanguage === "ko" ||
+                currentManga.originalLanguage === "kr"
+                ? "manhwa"
+                : currentManga.originalLanguage === "zh" ||
+                    currentManga.originalLanguage === "cn"
+                  ? "manhua"
+                  : currentManga.originalLanguage === "en"
+                    ? "comics"
+                    : "manga",
+              100,
+            )
+          : await getBrowseMangas(tipo, 1, 100);
+      const filteredCandidates = candidates.filter(
+        (manga) =>
+          manga._id !== currentManga._id &&
+          (tipo === "adult"
+            ? manga.is18plus === true
+            : manga.is18plus !== true),
       );
       const genreKeys = (manga: Manga) =>
         [...(manga.genres ?? []), ...(manga.tags ?? [])]
@@ -130,7 +155,7 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
           .filter((genre): genre is string => Boolean(genre))
           .map((genre) => genre.toLocaleLowerCase());
       const currentGenres = new Set(genreKeys(currentManga));
-      const similarMangas = candidates
+      const similarMangas = filteredCandidates
         .map((manga) => ({
           manga,
           score: genreKeys(manga).filter((genre) => currentGenres.has(genre)).length,
@@ -140,7 +165,10 @@ export const useMangaStore = create<MangaStoreState>((set) => ({
         .map(({ manga }) => manga);
 
       set({
-        recomendations: (similarMangas.length > 0 ? similarMangas : candidates).slice(0, 5),
+        recomendations: (similarMangas.length > 0
+          ? similarMangas
+          : filteredCandidates
+        ).slice(0, 12),
       });
     } catch (error) {
       set({

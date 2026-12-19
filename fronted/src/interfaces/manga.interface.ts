@@ -14,6 +14,12 @@ export interface Manga {
     bookmarks?: number;
   };
   originalLanguage?: string;
+  title_alter?: string[];
+  authors?: {
+    authors: string;
+    id_authors: string;
+  }[];
+  year?: string;
   genres?: MangaGenre[];
   tags?: MangaGenre[];
   is18plus?: boolean;
@@ -32,12 +38,38 @@ export interface MangaChapter {
   translations: MangaTranslation[];
 }
 
+export type MangaChapterProviderName =
+  | "mangaball"
+  | "allmanga"
+  | "atsu"
+  | "mangapill"
+  | "flamecomics";
+
+export interface MangaProviderChapterSource {
+  provider: MangaChapterProviderName;
+  mangaId: string;
+  chapterId: string;
+  number?: number;
+  token?: string;
+  language?: string;
+  date?: string;
+}
+
+export interface MangaProviderChapter {
+  number?: number;
+  title: string;
+  sources: MangaProviderChapterSource[];
+}
+
 export interface MangaTranslation {
   id_chapter: string;
   name?: string;
   language?: string;
   volume?: string | number;
   date?: string;
+  provider?: MangaChapterProviderName;
+  mangaId?: string;
+  token?: string;
   views?: number;
   group?: {
     id_group?: string;
@@ -51,6 +83,9 @@ export interface MangaTranslation {
 export interface MangaDetail extends Manga {
   chapters: {
     total_chapters: number;
+    page?: number;
+    per_page?: number;
+    total_pages?: number;
     all_chapters: MangaChapter[];
   };
 }

@@ -13,11 +13,18 @@ import type {
   SeriesRecommendation,
 } from "../../interfaces/Series.interface";
 import Carousel from "../Commun/Carousel";
+import ComingSoonSection from "../Commun/ComingSoonSection";
+import { MediaGridSkeleton } from "../Commun/LoadingSkeleton";
 import MediaCard from "../Commun/MediaCard";
 import { RecentSeriesPublications } from "../Commun/RecentPublications";
+import Seo from "../Commun/Seo";
 
 const pageSize = 24;
 const popularSize = 30;
+const FEATURED_SIZE = 12;
+const RECENT_SIZE = 30;
+type AnimeSeason = "WINTER" | "SPRING" | "SUMMER" | "FALL";
+type AnimeLanding = "action" | "romance" | "season";
 const knownGenres = [
   "Action",
   "Adventure",
@@ -41,7 +48,13 @@ interface SeriesFilterOption {
   value: string;
 }
 
-const EMPTY_FILTER_OPTIONS: SeriesFilterOption[] = [];
+function getCurrentAnimeSeason(date = new Date()) {
+  const seasons: AnimeSeason[] = ["WINTER", "SPRING", "SUMMER", "FALL"];
+  return {
+    season: seasons[Math.floor(date.getMonth() / 3)],
+    year: date.getFullYear(),
+  };
+}
 
 function getSeriesTitle(series: SeriesItem, language: string): string {
   const { title } = series;
@@ -86,6 +99,27 @@ function makeFilterOptions(series: SeriesItem[]): SeriesFilterOption[] {
   ];
 }
 
+const DEFAULT_FILTER_OPTIONS = makeFilterOptions([]);
+
+function resolveFilterOption(
+  selected: string,
+  options: SeriesFilterOption[],
+): SeriesFilterOption | undefined {
+  const existing = options.find(
+    (option) => `${option.kind}:${option.value}` === selected,
+  );
+  if (existing) return existing;
+
+  const separator = selected.indexOf(":");
+  if (separator < 0) return undefined;
+  const kind = selected.slice(0, separator);
+  const value = selected.slice(separator + 1);
+  if ((kind === "genre" || kind === "tag") && value) {
+    return { kind, value };
+  }
+  return undefined;
+}
+
 function getFilterLabel(option: SeriesFilterOption) {
   return option.value;
 }
@@ -94,9 +128,33 @@ function getRecommendationSeries(item: SeriesRecommendation) {
   return item.mediaRecommendation;
 }
 
-function Series() {
+function sortRecentSeries(series: SeriesItem[]) {
+  const unique = [...new Map(series.map((item) => [item.id, item])).values()];
+  const timestamp = (item: SeriesItem) => {
+    if (item.updatedAt) return item.updatedAt * 1000;
+    const date = item.startDate;
+    return date?.year
+      ? Date.UTC(date.year, (date.month ?? 1) - 1, date.day ?? 1)
+      : Number.NaN;
+  };
+  return unique.sort((first, second) => {
+    const firstDate = timestamp(first);
+    const secondDate = timestamp(second);
+    if (Number.isNaN(firstDate)) return Number.isNaN(secondDate) ? 0 : 1;
+    if (Number.isNaN(secondDate)) return -1;
+    return secondDate - firstDate;
+  });
+}
+
+function Series({ landing }: { landing?: AnimeLanding }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "en";
+  const currentSeason = useMemo(() => getCurrentAnimeSeason(), []);
+  const seasonLabel = t(`animeSeason.${currentSeason.season.toLowerCase()}`);
+  const landingInterpolation = {
+    season: seasonLabel,
+    year: currentSeason.year,
+  };
   const [discoveryState, setDiscoveryState] = useState<{
     popular: SeriesItem[];
     options: SeriesFilterOption[];
@@ -111,19 +169,25 @@ function Series() {
     series: SeriesItem[];
     error: string | null;
   } | null>(null);
-  const [showCatalog, setShowCatalog] = useState(false);
+  const [showCatalog, setShowCatalog] = useState(Boolean(landing));
   const [selectedAudio, setSelectedAudio] = useState<SeriesEpisodeAudio | "">("");
   const [availableAudioById, setAvailableAudioById] = useState<
     Record<number, SeriesEpisodeAudio[]>
   >({});
-  const [selectedFilter, setSelectedFilter] = useState("");
+  const [selectedFilters, setSelectedFilters] = useState<string[]>(() => {
+    if (landing === "action") return ["genre:Action"];
+    if (landing === "romance") return ["genre:Romance"];
+    return [];
+  });
   const [page, setPage] = useState(1);
   const [catalogState, setCatalogState] = useState<{
     key: string;
     page: SeriesPage | null;
     error: string | null;
   } | null>(null);
-  const filterOptions = discoveryState?.options ?? EMPTY_FILTER_OPTIONS;
+  const filterOptions = discoveryState?.options.length
+    ? discoveryState.options
+    : DEFAULT_FILTER_OPTIONS;
   const popularSeries = discoveryState?.popular ?? [];
   const popularLoading = discoveryState === null;
   const popularError = discoveryState?.error ?? null;
@@ -142,7 +206,14 @@ function Series() {
   const recentSeries = recentState?.series ?? [];
   const recentLoading = recentState === null;
   const recentError = recentState?.error ?? null;
-  const catalogKey = showCatalog ? `${page}:${selectedFilter}` : null;
+  const selectedFiltersKey = selectedFilters.join(",");
+  const seasonFilterKey =
+    landing === "season"
+      ? `${currentSeason.season}:${currentSeason.year}`
+      : "";
+  const catalogKey = showCatalog
+    ? `${page}:${selectedFiltersKey}:${seasonFilterKey}`
+    : null;
   const catalogPage =
     catalogKey && catalogState?.key === catalogKey ? catalogState.page : null;
   const catalogError =
@@ -174,7 +245,21 @@ function Series() {
       ].sort(),
     [availableAudioById],
   );
-  const visibleCatalogSeries = (catalogPage?.results ?? []).filter(
+  const matchingCategorySeries = (catalogPage?.results ?? []).filter((series) =>
+    selectedFilters.every((selected) => {
+      const option = resolveFilterOption(selected, filterOptions);
+      if (!option) return true;
+      if (option.kind === "genre") {
+        return series.genres?.includes(option.value) ?? false;
+      }
+      return (
+        series.tags?.some(
+          (tag) => !tag.isMediaSpoiler && tag.name === option.value,
+        ) ?? false
+      );
+    }),
+  );
+  const visibleCatalogSeries = matchingCategorySeries.filter(
     (series) =>
       !selectedAudio ||
       availableAudioById[series.id] === undefined ||
@@ -182,19 +267,44 @@ function Series() {
   );
 
   useEffect(() => {
+    if (landing) return;
     let active = true;
     const unknownError = t("unknownError");
 
-    getRecentSeries(1, 8)
+    getRecentSeries(1, RECENT_SIZE)
       .then((result) => {
-        if (active) setRecentState({ series: result.results, error: null });
-      })
-      .catch((cause: unknown) => {
         if (active) {
           setRecentState({
-            series: [],
-            error: cause instanceof Error ? cause.message : unknownError,
+            series: sortRecentSeries(result.results).slice(0, RECENT_SIZE),
+            error: null,
           });
+        }
+      })
+      .catch(async (cause: unknown) => {
+        if (active) {
+          try {
+            const fallback = await getPopularSeries(1, RECENT_SIZE);
+            if (active) {
+              setRecentState({
+                series: sortRecentSeries(fallback.results).slice(0, RECENT_SIZE),
+                error: t("catalogFallbackNotice", {
+                  detail:
+                    cause instanceof Error ? cause.message : unknownError,
+                }),
+              });
+            }
+          } catch (fallbackCause: unknown) {
+            if (active) {
+              setRecentState({
+                series: [],
+                error: `${cause instanceof Error ? cause.message : unknownError}; ${
+                  fallbackCause instanceof Error
+                    ? fallbackCause.message
+                    : unknownError
+                }`,
+              });
+            }
+          }
         }
       });
 
@@ -203,7 +313,7 @@ function Series() {
         const popularPage = await getPopularSeries(1, popularSize);
         if (!active) return;
 
-        const popular = popularPage.results.slice(0, 8);
+        const popular = popularPage.results.slice(0, FEATURED_SIZE);
         setDiscoveryState({
           popular,
           options: makeFilterOptions(popularPage.results),
@@ -214,19 +324,47 @@ function Series() {
         if (!seed) return;
 
         try {
-          const result = await getSeriesRecommendations(seed.id, 1, 8);
+          const result = await getSeriesRecommendations(
+            seed.id,
+            1,
+            FEATURED_SIZE,
+          );
+          const recommendations = result.recommendations.filter(
+            (recommendation) =>
+              recommendation.mediaRecommendation.isAdult !== true,
+          );
+          const fallback = popularPage.results
+            .filter(
+              (series) =>
+                series.id !== seed.id,
+            )
+            .slice(0, FEATURED_SIZE)
+            .map((series) => ({
+              rating: 0,
+              mediaRecommendation: series,
+            }));
           if (active) {
             setRecommendationState({
               seedId: seed.id,
-              items: result.recommendations,
+              items: recommendations.length > 0 ? recommendations : fallback,
               error: null,
             });
           }
         } catch (cause: unknown) {
           if (active) {
+            const fallback = popularPage.results
+              .filter(
+                (series) =>
+                  series.id !== seed.id,
+              )
+              .slice(0, FEATURED_SIZE)
+              .map((series) => ({
+                rating: 0,
+                mediaRecommendation: series,
+              }));
             setRecommendationState({
               seedId: seed.id,
-              items: [],
+              items: fallback,
               error: cause instanceof Error ? cause.message : unknownError,
             });
           }
@@ -249,18 +387,27 @@ function Series() {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [landing, t]);
 
   useEffect(() => {
     if (!catalogKey) return;
     let active = true;
-    const option = filterOptions.find(
-      (item) => `${item.kind}:${item.value}` === selectedFilter,
-    );
+    const options = selectedFiltersKey
+      .split(",")
+      .filter(Boolean)
+      .map((selected) => resolveFilterOption(selected, filterOptions))
+      .filter((option): option is SeriesFilterOption => option !== undefined);
 
     getFilteredSeries(page, pageSize, {
-      genre: option?.kind === "genre" ? option.value : undefined,
-      tag: option?.kind === "tag" ? option.value : undefined,
+      genres: options
+        .filter((option) => option.kind === "genre")
+        .map((option) => option.value),
+      tags: options
+        .filter((option) => option.kind === "tag")
+        .map((option) => option.value),
+      ...(landing === "season"
+        ? { season: currentSeason.season, year: currentSeason.year }
+        : {}),
     })
       .then((result) => {
         if (active) setCatalogState({ key: catalogKey, page: result, error: null });
@@ -279,14 +426,39 @@ function Series() {
     return () => {
       active = false;
     };
-  }, [catalogKey, filterOptions, page, selectedFilter, t]);
+  }, [
+    catalogKey,
+    currentSeason,
+    filterOptions,
+    landing,
+    page,
+    selectedFiltersKey,
+    t,
+  ]);
 
   const totalPages = catalogPage
     ? Math.ceil(catalogPage.total / catalogPage.perPage)
     : 0;
   const pageNumbers = getPageNumbers(page, totalPages);
+  const landingKey = landing ? `animeLandings.${landing}` : "seoSections.anime";
+  const seoTitle = landing
+    ? t(`${landingKey}.title`, landingInterpolation)
+    : t("seoSections.anime.title");
+  const seoDescription = landing
+    ? t(`${landingKey}.description`, landingInterpolation)
+    : t("seoSections.anime.description");
+  const pageHeading = landing
+    ? t(`${landingKey}.heading`, landingInterpolation)
+    : t("anime");
+  const sectionIntro = landing
+    ? t(`${landingKey}.intro`, landingInterpolation)
+    : t("seoSections.anime.intro");
 
-  const renderSeriesCard = (series: SeriesItem, coverOnly = false) => {
+  const renderSeriesCard = (
+    series: SeriesItem,
+    coverOnly = false,
+    horizontal = !coverOnly,
+  ) => {
     const title = getSeriesTitle(series, language);
     const cover = series.coverImage?.extraLarge ?? series.coverImage?.large;
 
@@ -296,67 +468,16 @@ function Series() {
         title={title}
         image={cover}
         posterOnly={coverOnly}
+        horizontal={horizontal}
         to={`/animes/${encodeURIComponent(title)}/series/${series.id}`}
       >
         {coverOnly ? null : (
-          <>
-        <p className="media-card__metadata">
-          {series.format}
-          {series.countryOfOrigin && ` · ${series.countryOfOrigin}`}
-          {series.status && ` · ${series.status}`}
-        </p>
-        {series.description && (
-          <p className="media-card__description">
-            {series.description
-              .replace(/<br\s*\/?>/gi, " ")
-              .replace(/<[^>]*>/g, " ")
-              .replace(/\s+/g, " ")
-              .trim()}
-          </p>
-        )}
-        {series.genres && series.genres.length > 0 && (
-          <div className="media-card__genres">
-            {series.genres.slice(0, 4).map((genre) => (
-              <span key={genre}>{genre}</span>
-            ))}
-          </div>
-        )}
-        {series.episodes != null ? (
-          <p className="media-card__metadata">
-            {t("episodeCount", { count: series.episodes })}
-          </p>
-        ) : (
-          series.nextAiringEpisode && (
-            <p className="media-card__metadata">
-              {t("nextEpisode", {
-                episode: series.nextAiringEpisode.episode,
-              })}
-            </p>
-          )
-        )}
-        {series.seasonYear && (
-          <p className="media-card__metadata">{series.seasonYear}</p>
-        )}
-        {series.averageScore != null && (
-          <p className="media-card__metadata">
-            {t("score")}: {series.averageScore}%
-          </p>
-        )}
-        {series.updatedAt != null && series.updatedAt > 0 && (
-          <p className="media-card__metadata">
-            {t("lastUpdated")}:{" "}
-            {new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
-              new Date(series.updatedAt * 1000),
-            )}
-          </p>
-        )}
-        <RecentSeriesPublications
-          seriesId={series.id}
-          title={title}
-          language={language}
-          onAudioAvailable={reportAvailableAudio}
-        />
-          </>
+          <RecentSeriesPublications
+            seriesId={series.id}
+            title={title}
+            language={language}
+            onAudioAvailable={reportAvailableAudio}
+          />
         )}
       </MediaCard>
     );
@@ -364,70 +485,65 @@ function Series() {
 
   return (
     <main className="media-catalog">
+      <Seo
+        title={seoTitle}
+        description={seoDescription}
+        pageType="CollectionPage"
+        structuredData={{
+          name: pageHeading,
+          description: seoDescription,
+        }}
+        breadcrumbs={[
+          { name: "OtakuVerse", path: "/" },
+          { name: t("anime"), path: "/animes" },
+          ...(landing ? [{ name: pageHeading }] : []),
+        ]}
+      />
+      <h1 className="mb-3 text-3xl font-black tracking-tight">
+        {pageHeading}
+      </h1>
+      <p className="mb-6 max-w-3xl text-sm leading-6 text-[var(--app-muted)]">
+        {sectionIntro}
+      </p>
       {!showCatalog ? (
         <>
-          <header className="media-catalog__header">
-            <h1>{t("animeSeries")}</h1>
-          </header>
+          <ComingSoonSection />
           <section className="media-catalog__section">
-            <h2>{t("popularContent", { category: t("animeSeries") })}</h2>
-            {popularLoading && <p>{t("loadingSeries")}</p>}
+            {popularLoading && <MediaGridSkeleton count={8} />}
             {popularError && (
-              <p role="alert">{t("catalogLoadError", { detail: popularError })}</p>
+              <p role="status">{t("catalogUnavailable")}</p>
             )}
             {!popularLoading && !popularError && popularSeries.length === 0 && (
               <p>{t("noPopularContent")}</p>
             )}
             <Carousel
               label={t("popularContent", { category: t("animeSeries") })}
+              heading={t("popularContent", { category: t("animeSeries") })}
               previousLabel={t("carouselPrevious")}
               nextLabel={t("carouselNext")}
+              wide
             >
               {popularSeries.map((series) => renderSeriesCard(series, true))}
             </Carousel>
           </section>
 
           <section className="media-catalog__section">
-            <h2>{t("latestContent", { category: t("animeSeries") })}</h2>
-            {recentLoading && <p>{t("loadingSeries")}</p>}
+            <h2 className="mb-5 text-2xl font-black tracking-tight">
+              {t("latestContent", { category: t("animeSeries") })}
+            </h2>
+            {recentLoading && <MediaGridSkeleton count={8} />}
             {recentError && (
-              <p role="alert">{t("catalogLoadError", { detail: recentError })}</p>
+              <p role="status">{t("catalogSomeSectionsUnavailable")}</p>
             )}
             {!recentLoading && !recentError && recentSeries.length === 0 && (
               <p>{t("noSeries")}</p>
             )}
-            <Carousel
-              label={t("latestContent", { category: t("animeSeries") })}
-              previousLabel={t("carouselPrevious")}
-              nextLabel={t("carouselNext")}
-            >
-              {recentSeries.map((series) => renderSeriesCard(series, true))}
-            </Carousel>
-          </section>
-
-          <section className="media-catalog__section">
-            <h2>{t("recommendations")}</h2>
-            {recommendationsLoading && <p>{t("loadingRecommendations")}</p>}
-            {recommendationsError && (
-              <p role="alert">
-                {t("catalogLoadError", { detail: recommendationsError })}
-              </p>
-            )}
-            {!recommendationsLoading &&
-              !recommendationsError &&
-              recommendedSeries.length === 0 && (
-                <p>{t("noRecommendations")}</p>
+            <div className="media-grid series-recent-grid">
+              {recentSeries.map((series) =>
+                renderSeriesCard(series, false, true),
               )}
-            <Carousel
-              label={t("recommendations")}
-              previousLabel={t("carouselPrevious")}
-              nextLabel={t("carouselNext")}
-            >
-              {recommendedSeries.map((item) =>
-                renderSeriesCard(getRecommendationSeries(item), true),
-              )}
-            </Carousel>
-            <div className="media-catalog__toolbar">
+            </div>
+            <div className="media-catalog__toolbar media-catalog__view-all-action">
               <button
                 type="button"
                 onClick={() => {
@@ -439,54 +555,87 @@ function Series() {
               </button>
             </div>
           </section>
+
+          <section className="media-catalog__section">
+            {recommendationsLoading && <MediaGridSkeleton count={8} />}
+            {recommendationsError && (
+              <p role="status">{t("catalogSomeSectionsUnavailable")}</p>
+            )}
+            {!recommendationsLoading &&
+              !recommendationsError &&
+              recommendedSeries.length === 0 && (
+                <p>{t("noRecommendations")}</p>
+              )}
+            <Carousel
+              label={t("recommendations")}
+              heading={t("recommendations")}
+              previousLabel={t("carouselPrevious")}
+              nextLabel={t("carouselNext")}
+            >
+              {recommendedSeries.map((item) =>
+                renderSeriesCard(getRecommendationSeries(item), true),
+              )}
+            </Carousel>
+          </section>
         </>
       ) : (
         <>
-          <header className="media-catalog__header">
-            <h1>{t("allCategoryContent", { category: t("animeSeries") })}</h1>
-          </header>
-          <div className="media-catalog__toolbar">
-            <button type="button" onClick={() => setShowCatalog(false)}>
-              {t("backToSections")}
-            </button>
-          </div>
           <div className="media-catalog__filters">
-            <label>
-              {t("filterByGenre")}
-              <select
-                value={selectedFilter}
-                onChange={(event) => {
-                  setSelectedFilter(event.target.value);
+            {(["genre", "tag"] as const).map((kind) => (
+              <fieldset className="media-catalog__multi-filter" key={kind}>
+                <legend>{t(kind === "genre" ? "genre" : "theme")}</legend>
+                <div className="media-catalog__multi-filter-options">
+                  {filterOptions
+                    .filter((option) => option.kind === kind)
+                    .map((option) => {
+                      const key = `${option.kind}:${option.value}`;
+                      const isSelected = selectedFilters.includes(key);
+                      const isRequiredLandingFilter =
+                        option.kind === "genre" &&
+                        ((landing === "action" && option.value === "Action") ||
+                          (landing === "romance" &&
+                            option.value === "Romance"));
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`media-catalog__multi-filter-option${isSelected ? " is-active" : ""}`}
+                          aria-pressed={isSelected}
+                          disabled={isRequiredLandingFilter}
+                          onClick={() => {
+                            setSelectedFilters((current) =>
+                              isSelected
+                                ? current.filter((value) => value !== key)
+                                : [...current, key],
+                            );
+                            setPage(1);
+                          }}
+                        >
+                          {getFilterLabel(option)}
+                        </button>
+                      );
+                    })}
+                </div>
+              </fieldset>
+            ))}
+            {selectedFilters.length > 0 && (
+              <button
+                type="button"
+                className="media-catalog__clear"
+                onClick={() => {
+                  setSelectedFilters(
+                    landing === "action"
+                      ? ["genre:Action"]
+                      : landing === "romance"
+                        ? ["genre:Romance"]
+                        : [],
+                  );
                   setPage(1);
                 }}
               >
-                <option value="">{t("allGenres")}</option>
-                <optgroup label={t("genre")}>
-                  {filterOptions
-                    .filter((option) => option.kind === "genre")
-                    .map((option) => (
-                      <option
-                        key={`${option.kind}:${option.value}`}
-                        value={`${option.kind}:${option.value}`}
-                      >
-                        {getFilterLabel(option)}
-                      </option>
-                    ))}
-                </optgroup>
-                <optgroup label={t("theme")}>
-                  {filterOptions
-                    .filter((option) => option.kind === "tag")
-                    .map((option) => (
-                      <option
-                        key={`${option.kind}:${option.value}`}
-                        value={`${option.kind}:${option.value}`}
-                      >
-                        {getFilterLabel(option)}
-                      </option>
-                    ))}
-                </optgroup>
-              </select>
-            </label>
+                {t("allGenres")}
+              </button>
+            )}
             {availableAudio.length > 0 && (
               <label>
                 {t("language")}
@@ -511,9 +660,9 @@ function Series() {
               </label>
             )}
           </div>
-          {catalogLoading && <p>{t("loadingSeries")}</p>}
+          {catalogLoading && <MediaGridSkeleton count={12} />}
           {catalogError && (
-            <p role="alert">{t("catalogLoadError", { detail: catalogError })}</p>
+            <p role="status">{t("catalogUnavailable")}</p>
           )}
           {!catalogLoading &&
             !catalogError &&

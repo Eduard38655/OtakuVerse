@@ -1,28 +1,151 @@
 interface CacheEntry<T> {
   expiresAt: number;
+  staleUntil?: number;
   promise: Promise<T>;
 }
 
+const requestCache = new Map<string, CacheEntry<unknown>>();
+const MAX_ACTIVE_REQUESTS = 6;
+const RETRY_LIMIT = 2;
+const STALE_TTL = 15 * 60 * 1000;
+const BASE_RETRY_DELAY = 400;
+
+let activeRequests = 0;
+const requestQueue: (() => void)[] = [];
+
+export class RequestError extends Error {
+  readonly status?: number;
+
+  constructor(
+    message: string,
+    status?: number,
+  ) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function isTransientError(cause: unknown) {
+  return (
+    !(cause instanceof RequestError) ||
+    cause.status === 429 ||
+    (cause.status !== undefined && cause.status >= 500)
+  );
+}
+
+function retryAfter(response: Response, attempt: number) {
+  const value = response.headers.get("Retry-After");
+  if (value) {
+    const seconds = Number(value);
+    if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+    const date = Date.parse(value);
+    if (!Number.isNaN(date)) return Math.max(0, date - Date.now());
+  }
+  return BASE_RETRY_DELAY * 2 ** attempt;
+}
+
+function wait(milliseconds: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+async function withRequestSlot<T>(load: () => Promise<T>): Promise<T> {
+  if (activeRequests >= MAX_ACTIVE_REQUESTS) {
+    await new Promise<void>((resolve) => requestQueue.push(resolve));
+  }
+  activeRequests += 1;
+  try {
+    return await load();
+  } finally {
+    activeRequests -= 1;
+    requestQueue.shift()?.();
+  }
+}
+
+async function fetchJsonWithRetry<T>(
+  url: string,
+  timeoutMs: number,
+): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    let response: Response;
+    try {
+      response = await withRequestSlot(() =>
+        fetch(url, { signal: AbortSignal.timeout(timeoutMs) }),
+      );
+    } catch (cause) {
+      if (attempt >= RETRY_LIMIT) throw cause;
+      await wait(BASE_RETRY_DELAY * 2 ** attempt);
+      continue;
+    }
+
+    if (response.ok) {
+      try {
+        return (await response.json()) as T;
+      } catch {
+        throw new RequestError(
+          `The API returned invalid JSON for ${new URL(url).pathname}`,
+          response.status,
+        );
+      }
+    }
+
+    const error = new RequestError(
+      `API request failed with HTTP ${response.status}`,
+      response.status,
+    );
+    if (!isTransientError(error) || attempt >= RETRY_LIMIT) throw error;
+
+    await response.body?.cancel();
+    await wait(retryAfter(response, attempt));
+  }
+}
+
 export function cachedRequest<T>(
-  cache: Map<string, CacheEntry<T>>,
+  cache: Map<string, CacheEntry<unknown>>,
   key: string,
   load: () => Promise<T>,
   ttl = 5 * 60 * 1000,
+  shouldUseStale: (cause: unknown) => boolean = () => true,
 ): Promise<T> {
-  const cached = cache.get(key);
+  const cached = cache.get(key) as CacheEntry<T> | undefined;
   if (cached && cached.expiresAt > Date.now()) return cached.promise;
 
-  const entry = {
+  const stale =
+    cached &&
+    cached.staleUntil !== undefined &&
+    cached.staleUntil > Date.now()
+      ? cached
+      : undefined;
+  const entry: CacheEntry<T> = {
     expiresAt: Date.now() + ttl,
-    promise: load(),
+    staleUntil: Date.now() + ttl + STALE_TTL,
+    promise: Promise.resolve().then(load),
   };
+  entry.promise = entry.promise.catch<T>((cause: unknown) => {
+    if (stale && shouldUseStale(cause)) {
+      if (cache.get(key) === entry) cache.set(key, stale);
+      return stale.promise;
+    }
+    if (cache.get(key) === entry) cache.delete(key);
+    throw cause;
+  });
   cache.set(key, entry);
-  if (cache.size > 100) {
+  if (cache.size > 250) {
     const oldestKey = cache.keys().next().value;
     if (oldestKey !== undefined && oldestKey !== key) cache.delete(oldestKey);
   }
-  void entry.promise.catch(() => {
-    if (cache.get(key) === entry) cache.delete(key);
-  });
   return entry.promise;
+}
+
+export function fetchJson<T>(
+  url: string,
+  ttl = 60_000,
+  timeoutMs = 15_000,
+): Promise<T> {
+  return cachedRequest(
+    requestCache,
+    url,
+    () => fetchJsonWithRetry<T>(url, timeoutMs),
+    ttl,
+    isTransientError,
+  );
 }

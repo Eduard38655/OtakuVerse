@@ -1,18 +1,19 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import type { MangaCategory } from "../../api/manga.api";
 import { useMangaStore } from "../../store/useManga.store";
+import Carousel from "../Commun/Carousel";
+import { MediaGridSkeleton } from "../Commun/LoadingSkeleton";
+import MediaCard from "../Commun/MediaCard";
 
 interface RecomendacionesProps {
   slug: string;
   language: string;
-  tipo: MangaCategory;
+  tipo: MangaCategory | "adult";
 }
 
 function Recomendaciones({ slug, language, tipo }: RecomendacionesProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const loadRecomendaciones = useMangaStore(
     (state) => state.mangaRecomendaciones,
   );
@@ -26,31 +27,29 @@ function Recomendaciones({ slug, language, tipo }: RecomendacionesProps) {
 
   return (
     <section>
-      <h2>{t("recommendations")}</h2>
-      {loading && <p>{t("loadingRecommendations")}</p>}
-      {error && <p role="alert">{error}</p>}
+      {loading && <MediaGridSkeleton count={5} />}
+      {error && <p role="status">{t("catalogUnavailable")}</p>}
       {!loading && !error && recommendations.length === 0 && (
         <p>{t("noRecommendations")}</p>
       )}
-      <ul>
-        {recommendations.map((manga) => (
-          <li key={manga._id}>
-            <button
-              type="button"
-              onClick={() =>
-                navigate(
-                  `/${encodeURIComponent(manga.slug ?? manga._id)}/details/${encodeURIComponent(manga._id)}?type=${tipo}`,
-                )
-              }
-            >
-              {manga.thumbnail && (
-                <img src={manga.thumbnail} alt={manga.title} />
-              )}
-              {manga.title}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {recommendations.length > 0 && (
+        <Carousel
+          label={t("recommendations")}
+          heading={t("recommendations")}
+          previousLabel={t("carouselPrevious")}
+          nextLabel={t("carouselNext")}
+        >
+          {recommendations.map((manga) => (
+            <MediaCard
+              key={manga._id}
+              title={manga.title}
+              image={manga.thumbnail}
+              posterOnly
+              to={`/${encodeURIComponent(manga.slug ?? manga._id)}/details/${encodeURIComponent(manga._id)}?type=${tipo}`}
+            />
+          ))}
+        </Carousel>
+      )}
     </section>
   );
 }

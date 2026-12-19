@@ -1,22 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { searchMangas, type MangaCategory } from "../../api/manga.api";
-import { searchMovies } from "../../api/movie.api";
 import { searchSeries } from "../../api/series.api";
+import { useAdultAccess } from "./AdultAccessContext";
 import type { Manga } from "../../interfaces/manga.interface";
 import type { Series } from "../../interfaces/Series.interface";
 
-const searchTypes = [
-  "all",
-  "anime",
-  "manga",
-  "manhwa",
-  "manhua",
-  "comics",
-  "movies",
+const themes = [
+  { id: "dark-anime", label: "themeDarkAnime" },
+  { id: "sakura-night", label: "themeSakuraNight" },
+  { id: "ocean-blue", label: "themeOceanBlue" },
+  { id: "paper-manga", label: "themePaperManga" },
 ] as const;
-type SearchType = (typeof searchTypes)[number];
+type ThemeId = (typeof themes)[number]["id"];
+
+function isThemeId(value: string | null): value is ThemeId {
+  return themes.some((theme) => theme.id === value);
+}
+
+function getSavedTheme(): ThemeId {
+  const savedTheme = window.localStorage.getItem("otakuverse-theme");
+  return isThemeId(savedTheme) ? savedTheme : "dark-anime";
+}
 
 interface SearchResult {
   id: string;
@@ -53,18 +59,38 @@ function errorMessage(cause: unknown, fallback: string) {
   return cause instanceof Error ? cause.message : fallback;
 }
 
-function SearchBar() {
+function SearchBar({
+  sidebarOpen,
+  onToggleSidebar,
+}: {
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+}) {
   const { t, i18n } = useTranslation();
+  const adultAccessConfirmed = useAdultAccess();
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<SearchType>("all");
+  const [theme, setTheme] = useState<ThemeId>(getSavedTheme);
   const [searchState, setSearchState] = useState<SearchState>({
     results: [],
     error: null,
   });
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const language = i18n.resolvedLanguage ?? "en";
   const trimmedQuery = query.trim();
+
+  const openSearchDialog = () => {
+    dialogRef.current?.showModal();
+  };
+
+  const closeSearchDialog = () => {
+    dialogRef.current?.close();
+  };
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("otakuverse-theme", theme);
+  }, [theme]);
 
   useEffect(() => {
     if (trimmedQuery.length < 2) return;
@@ -74,87 +100,59 @@ function SearchBar() {
       setLoading(true);
       setSearchState({ results: [], error: null });
 
-      const tasks: Promise<SearchResult[]>[] = [];
-      if (type === "all" || type === "anime") {
-        tasks.push(
-          searchSeries(trimmedQuery, 1, 5).then((page) =>
-            page.results.map((series) => {
-              const title = getSeriesTitle(series, language) ?? `Series ${series.id}`;
-              return {
-                id: `anime-${series.id}`,
-                title,
-                image: series.coverImage?.extraLarge ?? series.coverImage?.large,
-                category: "animeSeries",
-                to: `/animes/${encodeURIComponent(title)}/series/${series.id}`,
-              };
-            }),
-          ),
-        );
-      }
+      const tasks: Promise<SearchResult[]>[] = [
+        searchSeries(trimmedQuery, 1, 50).then((page) =>
+          page.results.map((series) => {
+            const title =
+              getSeriesTitle(series, language) ?? `Series ${series.id}`;
+            return {
+              id: `anime-${series.id}`,
+              title,
+              image: series.coverImage?.extraLarge ?? series.coverImage?.large,
+              category: "animeSeries",
+              to: `/animes/${encodeURIComponent(title)}/series/${series.id}`,
+            };
+          }),
+        ),
+        searchMangas(trimmedQuery, 1, 100, adultAccessConfirmed).then((mangas) =>
+          mangas.map((manga) => {
+            const category = manga.is18plus
+              ? "adult"
+              : getMangaCategory(manga);
+            return {
+              id: `manga-${manga._id}`,
+              title: manga.title,
+              image: manga.thumbnail,
+              category:
+                category === "adult" ? "adultCategory" : category,
+              to: `/${encodeURIComponent(manga.slug ?? manga._id)}/details/${encodeURIComponent(manga._id)}?type=${category}`,
+            };
+          }),
+        ),
+      ];
 
-      if (
-        type === "all" ||
-        type === "manga" ||
-        type === "manhwa" ||
-        type === "manhua" ||
-        type === "comics"
-      ) {
-        tasks.push(
-          searchMangas(trimmedQuery, 1, 100).then((mangas) =>
-            mangas
-              .filter(
-                (manga) =>
-                  type === "all" || getMangaCategory(manga) === type,
-              )
-              .slice(0, 5)
-              .map((manga) => {
-                const category = getMangaCategory(manga);
-                return {
-                  id: `manga-${manga._id}`,
-                  title: manga.title,
-                  image: manga.thumbnail,
-                  category,
-                  to: `/${encodeURIComponent(manga.slug ?? manga._id)}/details/${encodeURIComponent(manga._id)}?type=${category}`,
-                };
-              }),
-          ),
-        );
-      }
+      const resultsBySource: SearchResult[][] = tasks.map(() => []);
+      const errors: string[] = [];
+      void Promise.all(
+        tasks.map(async (task, index) => {
+          try {
+            resultsBySource[index] = await task;
+          } catch (cause) {
+            errors.push(errorMessage(cause, t("unknownError")));
+          }
 
-      if (type === "all" || type === "movies") {
-        tasks.push(
-          searchMovies(trimmedQuery).then((movies) =>
-            movies.map((movie) => ({
-              id: `movie-${movie.id}`,
-              title: movie.title,
-              image:
-                movie.coverImage?.extraLarge ?? movie.coverImage?.large,
-              category: "movies",
-              to: `/peliculas/${movie.id}`,
-            })),
-          ),
-        );
-      }
-
-      void Promise.allSettled(tasks).then((settled) => {
-        if (!active) return;
-        const results = settled.flatMap((result) =>
-          result.status === "fulfilled" ? result.value : [],
-        );
-        const errors = settled
-          .filter(
-            (result): result is PromiseRejectedResult =>
-              result.status === "rejected",
-          )
-          .map((result) => errorMessage(result.reason, t("unknownError")));
-        setSearchState({
-          results: results.slice(0, 15),
-          error:
-            errors.length > 0
-              ? t("searchPartialError", { detail: errors.join("; ") })
-              : null,
-        });
-        setLoading(false);
+          if (active) {
+            setSearchState({
+              results: resultsBySource.flat(),
+              error:
+                errors.length > 0
+                  ? t("searchPartialError", { detail: errors.join("; ") })
+                  : null,
+            });
+          }
+        }),
+      ).then(() => {
+        if (active) setLoading(false);
       });
     }, 300);
 
@@ -162,122 +160,194 @@ function SearchBar() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [language, t, trimmedQuery, type]);
+  }, [adultAccessConfirmed, language, t, trimmedQuery]);
 
   return (
-    <div className="border-b border-white/10 bg-[var(--app-surface)]/95 px-6 py-3 shadow-lg backdrop-blur max-[760px]:px-3">
-      <form
-        className="relative mx-auto flex max-w-5xl gap-2"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setOpen(true);
+    <div className="aetheria-topbar border-b border-white/10 px-6 py-3 max-[760px]:px-3">
+      <button
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-[var(--app-background)] text-lg text-[var(--app-text)] transition hover:border-[var(--app-primary)] hover:text-[var(--app-primary)]"
+        type="button"
+        aria-label={sidebarOpen ? t("closeSidebar") : t("openSidebar")}
+        aria-expanded={sidebarOpen}
+        onClick={onToggleSidebar}
+      >
+        <svg
+          className="h-5 w-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          {sidebarOpen ? (
+            <path d="m6 6 12 12M18 6 6 18" />
+          ) : (
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          )}
+        </svg>
+      </button>
+      <div className="aetheria-topbar__settings">
+        <label className="aetheria-topbar__setting">
+          <svg
+            className="aetheria-topbar__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
+          </svg>
+          <span>{t("appLanguage")}</span>
+          <select
+            value={i18n.resolvedLanguage?.startsWith("es") ? "es" : "en"}
+            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+            aria-label={t("appLanguage")}
+          >
+            <option value="es">{t("spanish")}</option>
+            <option value="en">{t("english")}</option>
+          </select>
+        </label>
+        <label className="aetheria-topbar__setting" title={t("appearanceSettings")}>
+          <svg
+            className="aetheria-topbar__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3a9 9 0 0 0 0 18h1.25a1.75 1.75 0 0 0 0-3.5h-.75a1.75 1.75 0 0 1 0-3.5H15a6 6 0 0 0 6-6C21 5.57 17.97 3 12 3Z" />
+            <circle cx="7.5" cy="10.5" r=".75" fill="currentColor" stroke="none" />
+            <circle cx="10" cy="7" r=".75" fill="currentColor" stroke="none" />
+            <circle cx="14.5" cy="6.75" r=".75" fill="currentColor" stroke="none" />
+          </svg>
+          <select
+            value={theme}
+            onChange={(event) =>
+              setTheme(
+                isThemeId(event.target.value) ? event.target.value : "dark-anime",
+              )
+            }
+            aria-label={t("appearanceSettings")}
+          >
+            {themes.map((option) => (
+              <option key={option.id} value={option.id}>
+                {t(option.label)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <button
+        className="aetheria-topbar__search-button"
+        type="button"
+        aria-label={t("searchPlaceholder")}
+        title={t("searchPlaceholder")}
+        onClick={openSearchDialog}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </button>
+      <dialog
+        ref={dialogRef}
+        className="global-search-dialog"
+        aria-label={t("searchResults")}
+        onClick={(event) => {
+          if (event.target === dialogRef.current) closeSearchDialog();
         }}
       >
-        <label className="sr-only" htmlFor="content-search-type">
-          {t("searchCategory")}
-        </label>
-        <select
-          id="content-search-type"
-          className="max-w-36 rounded-xl border border-white/15 bg-[var(--app-background)] px-3 py-2 text-sm text-[var(--app-text)] outline-none focus:border-[var(--app-primary)]"
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value as SearchType);
-            setLoading(false);
-            setSearchState({ results: [], error: null });
-          }}
-        >
-          {searchTypes.map((option) => (
-            <option key={option} value={option}>
-              {t(`searchType_${option}`)}
-            </option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="content-search">
-          {t("searchPlaceholder")}
-        </label>
-        <input
-          id="content-search"
-          className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[var(--app-background)] px-4 py-2 text-[var(--app-text)] outline-none placeholder:text-[var(--app-muted)] focus:border-[var(--app-primary)] focus:ring-2 focus:ring-[var(--app-primary)]/25"
-          type="search"
-          placeholder={t("searchPlaceholder")}
-          value={query}
-          autoComplete="off"
-          aria-autocomplete="list"
-          aria-expanded={open && trimmedQuery.length >= 2}
-          aria-controls="content-search-results"
-          onFocus={() => setOpen(true)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setOpen(false);
-          }}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setLoading(false);
-            setSearchState({ results: [], error: null });
-            setOpen(true);
-          }}
-        />
-        <button
-          className="rounded-xl bg-[var(--app-primary)] px-4 py-2 font-semibold text-white transition hover:brightness-110"
-          type="submit"
-        >
-          {t("searchButton")}
-        </button>
-        {open && trimmedQuery.length >= 2 && (
+        <div className="global-search-dialog__panel">
+          <div className="global-search-dialog__header">
+            <h2>{t("searchResults")}</h2>
+            <button
+              className="global-search-dialog__close"
+              type="button"
+              aria-label={t("closeSidebar")}
+              onClick={closeSearchDialog}
+            >
+              ×
+            </button>
+          </div>
+          <form
+            className="global-search-dialog__form"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+            }}
+          >
+            <label htmlFor="content-search">
+              <span className="sr-only">{t("searchPlaceholder")}</span>
+              <input
+                id="content-search"
+                type="search"
+                value={query}
+                autoComplete="off"
+                placeholder={t("searchPlaceholder")}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setLoading(false);
+                  setSearchState({ results: [], error: null });
+                }}
+              />
+            </label>
+          </form>
           <div
             id="content-search-results"
-            className="absolute left-0 right-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-white/10 bg-[var(--app-surface)] p-2 shadow-2xl"
-            role="listbox"
-            aria-label={t("searchResults")}
+            className="global-search-dialog__results"
+            aria-live="polite"
           >
             {loading && (
-              <p className="px-3 py-2 text-sm text-[var(--app-muted)]">
-                {t("searching")}
-              </p>
+              <p className="global-search-dialog__message">{t("searching")}</p>
             )}
             {searchState.error && (
-              <p className="px-3 py-2 text-sm text-[var(--app-secondary)]" role="alert">
+              <p className="global-search-dialog__message" role="alert">
                 {searchState.error}
               </p>
             )}
             {!loading &&
               !searchState.error &&
+              trimmedQuery.length >= 2 &&
               searchState.results.length === 0 && (
-                <p className="px-3 py-2 text-sm text-[var(--app-muted)]">
+                <p className="global-search-dialog__message">
                   {t("searchNoResults")}
                 </p>
               )}
             {searchState.results.map((result) => (
               <Link
                 key={result.id}
-                className="flex items-center gap-3 rounded-xl p-2 text-[var(--app-text)] no-underline transition hover:bg-white/10"
+                className="global-search-dialog__result"
                 to={result.to}
-                role="option"
-                onClick={() => setOpen(false)}
+                onClick={closeSearchDialog}
               >
                 {result.image ? (
-                  <img
-                    className="h-14 w-10 shrink-0 rounded-md object-cover"
-                    src={result.image}
-                    alt=""
-                    loading="lazy"
-                  />
+                  <img src={result.image} alt="" loading="lazy" />
                 ) : (
-                  <span className="grid h-14 w-10 shrink-0 place-items-center rounded-md bg-white/10">
-                    ◈
-                  </span>
+                  <span className="global-search-dialog__placeholder">◈</span>
                 )}
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{result.title}</span>
-                  <span className="block text-xs capitalize text-[var(--app-muted)]">
-                    {t(result.category)}
-                  </span>
+                <span>
+                  <strong>{result.title}</strong>
+                  <small>{t(result.category)}</small>
                 </span>
               </Link>
             ))}
           </div>
-        )}
-      </form>
+        </div>
+      </dialog>
     </div>
   );
 }

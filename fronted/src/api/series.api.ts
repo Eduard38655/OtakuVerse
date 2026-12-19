@@ -1,17 +1,22 @@
 import type {
-    SeriesEpisodePlayback,
     SeriesEpisodeProvider,
     SeriesEpisodeProviderName,
-    SeriesEpisodeWatchAudio,
     SeriesEpisodesResponse,
+    ComingSoonMedia,
+    SeriesCoverImage,
+    SeriesDate,
+    SeriesDetailRecommendation,
     SeriesDetail,
+    SeriesRelation,
+    SeriesTitle,
     SeriesPage,
     SeriesRecommendationsPage,
+    MangaFormatDetail,
 } from "../interfaces/Series.interface";
-import { cachedRequest } from "./request-cache";
+import { cachedRequest, fetchJson } from "./request-cache";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
-const EPISODE_PROVIDERS: SeriesEpisodeProviderName[] = [
+export const EPISODE_PROVIDERS: SeriesEpisodeProviderName[] = [
     "mkissa",
     "reanime",
     "anikoto",
@@ -25,20 +30,140 @@ const EPISODE_PROVIDERS: SeriesEpisodeProviderName[] = [
     "kaa",
     "animeonsen",
 ];
+
+export interface AnimelokEmbed {
+    url: string;
+    server: string;
+}
+
+export interface AnimelokTrack {
+    embeds: AnimelokEmbed[];
+    best: string | null;
+}
+
+export interface AnimelokStream {
+    episodeNumber: number;
+    preferQuality: string;
+    sub: AnimelokTrack;
+    dub: AnimelokTrack;
+}
+
+export interface EpisodeSubtitleTrack {
+  url: string;
+  proxiedUrl?: string | null;
+  label?: string | null;
+  srclang?: string | null;
+  language?: string | null;
+  default?: boolean;
+}
+
+export interface EpisodeVideoSource {
+  url: string;
+  proxiedUrl?: string | null;
+  type?: string | null;
+  server?: string | null;
+  embed?: string | null;
+  audio?: string | null;
+  audioLanguage?: string | null;
+  subtitleLanguage?: string | null;
+  subtitles?: EpisodeSubtitleTrack[];
+}
+
+export interface ProviderEpisodePlayback {
+  audio: string;
+  streams: EpisodeVideoSource[];
+}
+
 const episodeCache = new Map<
   string,
   { expiresAt: number; promise: Promise<SeriesEpisodeProvider[]> }
 >();
 
-async function request<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`);
+type RawSeriesDetail = Omit<SeriesDetail, "relations" | "recommendations"> & {
+  relations?: {
+    edges?: {
+      relationType?: string;
+      node?: {
+        id?: number;
+        title?: SeriesTitle | null;
+        coverImage?: SeriesCoverImage | null;
+        format?: string | null;
+        type?: string | null;
+        status?: string | null;
+        episodes?: number | null;
+        season?: string | null;
+        seasonYear?: number | null;
+        startDate?: SeriesDate | null;
+      } | null;
+    }[];
+  } | null;
+  recommendations?: {
+    nodes?: {
+      mediaRecommendation?: {
+        id?: number;
+        title?: SeriesTitle | null;
+        coverImage?: SeriesCoverImage | null;
+        format?: string | null;
+        status?: string | null;
+        episodes?: number | null;
+        averageScore?: number | null;
+      } | null;
+    }[];
+  } | null;
+};
 
-  if (!response.ok) {
-    const message = (await response.text()).trim();
-    throw new Error(message || `Error al consultar series (${response.status})`);
-  }
+function mediaTitle(title?: SeriesTitle | null) {
+  return title?.english ?? title?.romaji ?? title?.native ?? "";
+}
 
-  return (await response.json()) as T;
+function normalizeSeriesDetail(raw: RawSeriesDetail): SeriesDetail {
+  const relations: SeriesRelation[] =
+    raw.relations?.edges?.flatMap(({ relationType, node }) => {
+      if (!node?.id || node.format === "MOVIE") return [];
+      return [
+        {
+          relationType: relationType ?? "",
+          id: node.id,
+          title: mediaTitle(node.title) || `Series ${node.id}`,
+          poster: node.coverImage?.extraLarge ?? node.coverImage?.large ?? undefined,
+          format: node.format,
+          type: node.type,
+          status: node.status,
+          episodes: node.episodes,
+          season: node.season,
+          seasonYear: node.seasonYear ?? node.startDate?.year,
+        },
+      ];
+    }) ?? [];
+  const recommendations: SeriesDetailRecommendation[] =
+    raw.recommendations?.nodes?.flatMap(({ mediaRecommendation }) => {
+      if (!mediaRecommendation?.id || mediaRecommendation.format === "MOVIE") return [];
+      return [
+        {
+          id: mediaRecommendation.id,
+          title:
+            mediaTitle(mediaRecommendation.title) ||
+            `Series ${mediaRecommendation.id}`,
+          poster:
+            mediaRecommendation.coverImage?.extraLarge ??
+            mediaRecommendation.coverImage?.large ??
+            undefined,
+          format: mediaRecommendation.format ?? undefined,
+          status: mediaRecommendation.status ?? undefined,
+          episodes: mediaRecommendation.episodes,
+          averageScore: mediaRecommendation.averageScore,
+        },
+      ];
+    }) ?? [];
+  return { ...raw, relations, recommendations };
+}
+
+async function request<T>(
+  path: string,
+  timeoutMs = 15_000,
+): Promise<T> {
+  const url = `${API_URL}${path}`;
+  return fetchJson<T>(url, 60_000, timeoutMs);
 }
 
 export function getRecentSeries(page = 1, perPage = 24): Promise<SeriesPage> {
@@ -48,6 +173,91 @@ export function getRecentSeries(page = 1, perPage = 24): Promise<SeriesPage> {
   });
 
   return request<SeriesPage>(`/anime/miruro/recent?${params}`);
+}
+
+export function getComingSoonMedia(): Promise<ComingSoonMedia[]> {
+  return fetchJson<{
+    success: boolean;
+    error?: string;
+    data: ComingSoonMedia[];
+  }>(`${API_URL}/meta/anilist/coming-soon`, 10 * 60 * 1000).then((result) => {
+    if (!result.success) {
+      throw new Error(result.error ?? "No se pudieron cargar los próximos estrenos.");
+    }
+
+    const anime = result.data.filter((item) => item.contentType === "ANIME");
+    const manga = result.data.filter((item) => item.contentType === "MANGA");
+    const seen = new Set<number>();
+    return Array.from(
+      { length: Math.max(anime.length, manga.length) },
+      (_, index) => [anime[index], manga[index]],
+    )
+      .flat()
+      .filter((item): item is ComingSoonMedia => item !== undefined)
+      .filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+  });
+}
+
+export type MangaFormatSection = "popular" | "recommended" | "recent";
+
+export async function getPopularMangaFormat(
+  category: "lightNovels" | "webtoons",
+  section: MangaFormatSection = "popular",
+): Promise<ComingSoonMedia[]> {
+  const suffix =
+    category === "lightNovels"
+      ? "novels"
+      : "webtoons";
+  const endpoint =
+    section === "popular"
+      ? `popular-${suffix}`
+      : section === "recommended"
+        ? `recommended-${suffix}`
+        : `recent-${suffix}`;
+  const result = await request<{
+    success: boolean;
+    error?: string;
+    data: ComingSoonMedia[];
+  }>(`/meta/anilist/${endpoint}`);
+  if (!result.success) {
+    throw new Error(
+      result.error ?? `Error al consultar ${category}`,
+    );
+  }
+  const seen = new Set<number>();
+  const unique = result.data.filter((item) => {
+    const matchesCategory =
+      category === "lightNovels"
+        ? item.type === "NOVEL"
+        : item.type === "MANGA" && item.countryOfOrigin === "KR";
+    if (!matchesCategory || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+  if (section === "recent") {
+    unique.sort(
+      (first, second) => (second.updatedAt ?? 0) - (first.updatedAt ?? 0),
+    );
+  }
+  return unique.slice(0, section === "recent" ? 30 : 12);
+}
+
+export async function getMangaFormatDetails(
+  id: number | string,
+): Promise<MangaFormatDetail> {
+  const result = await request<{
+    success: boolean;
+    error?: string;
+    data?: MangaFormatDetail;
+  }>(`/meta/anilist/manga/${encodeURIComponent(String(id))}`);
+  if (!result.success || !result.data) {
+    throw new Error(result.error ?? "Could not load this title.");
+  }
+  return result.data;
 }
 
 export function searchSeries(
@@ -77,50 +287,113 @@ export function getPopularSeries(page = 1, perPage = 24): Promise<SeriesPage> {
 export function getFilteredSeries(
   page = 1,
   perPage = 24,
-  filter: { genre?: string; tag?: string } = {},
+  filter: {
+    genres?: string[];
+    tags?: string[];
+    season?: "WINTER" | "SPRING" | "SUMMER" | "FALL";
+    year?: number;
+  } = {},
 ): Promise<SeriesPage> {
   const params = new URLSearchParams({
     page: String(page),
     perPage: String(perPage),
   });
-  if (filter.genre) params.set("genre", filter.genre);
-  if (filter.tag) params.set("tag", filter.tag);
+  if (filter.genres?.length) params.set("genres", filter.genres.join(","));
+  if (filter.tags?.length) params.set("tags", filter.tags.join(","));
+  if (filter.season) params.set("season", filter.season);
+  if (filter.year) params.set("year", String(filter.year));
 
   return request<SeriesPage>(`/anime/miruro/filter?${params}`);
 }
 
 export function getSeriesDetails(id: number | string): Promise<SeriesDetail> {
-  return request<SeriesDetail>(
+  return request<RawSeriesDetail>(
     `/anime/miruro/info/${encodeURIComponent(id)}`,
-  );
+  ).then((raw) => {
+    if (raw.format === "MOVIE") {
+      throw new Error("This content is no longer available.");
+    }
+    return normalizeSeriesDetail(raw);
+  });
 }
 export async function getChapters(
   id: number | string,
+  preferredProvider?: SeriesEpisodeProviderName,
 ): Promise<SeriesEpisodeProvider[]> {
-  return cachedRequest(episodeCache, String(id), async () => {
+  const cacheKey = `${id}:${preferredProvider ?? "fast"}`;
+  return cachedRequest(episodeCache, cacheKey, async () => {
+    const normalizeProviders = (response: SeriesEpisodesResponse) =>
+      EPISODE_PROVIDERS.flatMap((name) => {
+        const provider = response[name];
+        return provider ? [{ name, ...provider }] : [];
+      });
+    const providersPath = preferredProvider
+      ? `${preferredProvider}/`
+      : `${EPISODE_PROVIDERS.join("/")}/`;
     const response = await request<SeriesEpisodesResponse>(
-      `/anime/anivexa/episodes/${encodeURIComponent(id)}`,
+      `/anime/anivexa/episodes/${providersPath}${encodeURIComponent(id)}?map=false`,
+      30_000,
     );
-
-    return EPISODE_PROVIDERS.flatMap((name) => {
-      const provider = response[name];
-      return provider ? [{ name, ...provider }] : [];
-    });
+    return normalizeProviders(response);
   });
 }
 
-export function getEpisodePlayback(
-  id: number | string,
-  provider: SeriesEpisodeProviderName,
-  audio: SeriesEpisodeWatchAudio,
-  episodeNumber: number,
-): Promise<SeriesEpisodePlayback> {
-  const episodeSlug = `${provider}-${episodeNumber}`;
-  return request<SeriesEpisodePlayback>(
-    `/anime/anivexa/watch/${encodeURIComponent(provider)}/${encodeURIComponent(id)}/${audio}/${encodeURIComponent(episodeSlug)}`,
+export async function getAnimelokStream(
+  anilistId: number | string,
+  episode: number,
+): Promise<AnimelokStream> {
+  const response = await request<{
+    success: boolean;
+    error?: string;
+    data?: AnimelokStream;
+  }>(
+    `/anime/animelok/stream/${encodeURIComponent(String(anilistId))}/${encodeURIComponent(String(episode))}`,
   );
+  if (!response.success || !response.data) {
+    throw new Error(response.error ?? "No se pudieron cargar las fuentes del episodio.");
+  }
+  return response.data;
 }
- 
+
+export async function getProviderEpisodePlayback(
+  anilistId: number | string,
+  provider: SeriesEpisodeProviderName,
+  audio: "sub" | "dub",
+  episode: number,
+): Promise<ProviderEpisodePlayback> {
+  const providerEpisode = `${provider}-${episode}`;
+  const response = await request<{
+    audio?: string;
+    error?: string;
+    streams?: EpisodeVideoSource[];
+  }>(
+    `/anime/anivexa/watch/${encodeURIComponent(provider)}/${encodeURIComponent(String(anilistId))}/${audio}/${encodeURIComponent(providerEpisode)}`,
+  );
+  if (!response.streams?.length) {
+    throw new Error(response.error ?? "No se encontraron fuentes para esta versión.");
+  }
+  return {
+    audio: response.audio ?? audio,
+    streams: response.streams.map((source) => ({
+      url: source.url,
+      proxiedUrl: source.proxiedUrl,
+      type: source.type,
+      server: source.server,
+      embed: source.embed,
+      audio: source.audio,
+      audioLanguage: source.audioLanguage,
+      subtitleLanguage: source.subtitleLanguage,
+      subtitles: source.subtitles?.map((track) => ({
+        url: track.url,
+        proxiedUrl: track.proxiedUrl,
+        label: track.label,
+        srclang: track.srclang,
+        language: track.language,
+        default: track.default,
+      })),
+    })),
+  };
+}
 
 export function getSeriesRecommendations(
   id: number | string,

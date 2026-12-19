@@ -1,15 +1,31 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import type { SeriesEpisodeAudio } from "../../interfaces/Series.interface";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import type {
+  SeriesEpisodeAudio,
+  SeriesEpisode,
+  SeriesEpisodeProviderName,
+} from "../../interfaces/Series.interface";
 import { useSeriesStore } from "../../store/useSeries.store";
+import Carousel from "../Commun/Carousel";
+import { formatDescription } from "../Commun/formatDescription";
+import {
+  ChapterListSkeleton,
+  DetailPageSkeleton,
+} from "../Commun/LoadingSkeleton";
+import MediaCard from "../Commun/MediaCard";
+import Seo from "../Commun/Seo";
 
 const audioTypes: SeriesEpisodeAudio[] = ["sub", "dub", "raw"];
-const audioLabelKeys: Record<SeriesEpisodeAudio, string> = {
-  sub: "audioSub",
-  dub: "audioDub",
-  raw: "audioRaw",
-};
+const episodesPerPage = 24;
+
+interface EpisodeChoice {
+  number: number;
+  candidates: {
+    provider: SeriesEpisodeProviderName;
+    episode: SeriesEpisode;
+  }[];
+}
 
 function formatAirDate(value: string, language: string): string {
   const date = new Date(value.length === 10 ? `${value}T12:00:00` : value);
@@ -19,27 +35,33 @@ function formatAirDate(value: string, language: string): string {
 
 function AnimeDetails() {
   const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation();
-  const [selectedStreamIndex, setSelectedStreamIndex] = useState(0);
-  const autoPlayRequest = useRef("");
+  const navigate = useNavigate();
+  const [episodePagination, setEpisodePagination] = useState<{
+    seriesId: string | null;
+    page: number;
+  }>({ seriesId: null, page: 1 });
+  const episodePage =
+    episodePagination.seriesId === (id ?? null)
+      ? episodePagination.page
+      : 1;
   const loadSeries = useSeriesStore((state) => state.getSeriesDetails);
   const loadEpisodes = useSeriesStore((state) => state.getChapters);
-  const playEpisode = useSeriesStore((state) => state.playEpisode);
   const selectedSeries = useSeriesStore((state) => state.selectedSeries);
   const episodeProviders = useSeriesStore((state) => state.episodeProviders);
-  const selectedEpisode = useSeriesStore((state) => state.selectedEpisode);
-  const selectedEpisodeProvider = useSeriesStore(
-    (state) => state.selectedEpisodeProvider,
-  );
-  const episodePlayback = useSeriesStore((state) => state.episodePlayback);
   const episodesLoading = useSeriesStore((state) => state.episodesLoading);
-  const playbackLoading = useSeriesStore((state) => state.playbackLoading);
   const episodesError = useSeriesStore((state) => state.episodesError);
-  const playbackError = useSeriesStore((state) => state.playbackError);
   const loading = useSeriesStore((state) => state.loading);
   const error = useSeriesStore((state) => state.error);
   const language = i18n.resolvedLanguage ?? "en";
+  function updateEpisodePage(update: (current: number) => number) {
+    setEpisodePagination((current) => ({
+      seriesId: id ?? null,
+      page: update(
+        current.seriesId === (id ?? null) ? current.page : 1,
+      ),
+    }));
+  }
 
   useEffect(() => {
     if (id) {
@@ -48,36 +70,15 @@ function AnimeDetails() {
     }
   }, [id, loadEpisodes, loadSeries]);
 
-  useEffect(() => {
-    if (!id || episodeProviders.length === 0) return;
-    const providerName = searchParams.get("provider");
-    const audio = searchParams.get("audio");
-    const episodeNumber = Number(searchParams.get("episode"));
-    if (
-      !providerName ||
-      (audio !== "sub" && audio !== "dub") ||
-      !Number.isFinite(episodeNumber)
-    ) {
-      return;
-    }
-
-    const requestKey = `${id}:${providerName}:${audio}:${episodeNumber}`;
-    if (autoPlayRequest.current === requestKey) return;
-    const provider = episodeProviders.find(
-      (candidate) => candidate.name === providerName,
+  if (loading || (!selectedSeries && !error)) {
+    return (
+      <main className="page-shell">
+        <DetailPageSkeleton />
+      </main>
     );
-    const episode = provider?.episodes?.[audio]?.find(
-      (candidate) => candidate.number === episodeNumber,
-    );
-    if (!provider || !episode) return;
-
-    autoPlayRequest.current = requestKey;
-    void playEpisode(id, provider.name, episode);
-  }, [episodeProviders, id, playEpisode, searchParams]);
-
-  if (loading) return <p>{t("loadingSeries")}</p>;
-  if (error) return <p role="alert">{t("seriesLoadError", { detail: error })}</p>;
-  if (!selectedSeries) return <p>{t("seriesNotFound")}</p>;
+  }
+  if (error) return <main className="page-shell"><Seo title={t("seoLoadingTitle")} description="" noIndex /><p role="alert">{t("seriesLoadError", { detail: error })}</p></main>;
+  if (!selectedSeries) return <main className="page-shell"><Seo title={t("seoLoadingTitle")} description="" noIndex /><p>{t("seriesNotFound")}</p></main>;
 
   const title =
     (language.startsWith("en")
@@ -87,213 +88,314 @@ function AnimeDetails() {
     selectedSeries.title.english ??
     selectedSeries.title.native ??
     `Series ${selectedSeries.id}`;
-  const trailerUrl =
-    selectedSeries.trailer?.site?.toLowerCase() === "youtube" &&
-    selectedSeries.trailer.id
-      ? `https://www.youtube.com/watch?v=${encodeURIComponent(selectedSeries.trailer.id)}`
-      : null;
-  const description = selectedSeries.description?.replace(
-    /<br\s*\/?>/gi,
-    "\n",
+  const description = formatDescription(selectedSeries.description);
+  const alternateTitles = [
+    selectedSeries.title.romaji,
+    selectedSeries.title.native,
+    selectedSeries.title.english,
+  ].filter(
+    (value): value is string => Boolean(value && value !== title),
   );
-  const episodes = selectedSeries.streamingEpisodes ?? [];
+  const seriesPoster =
+    selectedSeries.coverImage?.extraLarge ??
+    selectedSeries.coverImage?.large ??
+    undefined;
+  const seasonOptions = [
+    {
+      id: selectedSeries.id,
+      title,
+      format: selectedSeries.format,
+      seasonYear: selectedSeries.seasonYear,
+    },
+    ...(selectedSeries.relations ?? [])
+      .filter(
+        (relation) =>
+          relation.type === "ANIME" &&
+          (relation.relationType === "PREQUEL" ||
+            relation.relationType === "SEQUEL") &&
+          (relation.format === "TV" || relation.format === "ONA"),
+      )
+      .map((relation) => ({
+        id: relation.id,
+        title: relation.title,
+        format: relation.format,
+        seasonYear: relation.seasonYear,
+      })),
+  ]
+    .filter(
+      (option, index, list) =>
+        list.findIndex((candidate) => candidate.id === option.id) === index,
+    )
+    .sort(
+      (first, second) =>
+        (first.seasonYear ?? first.id) - (second.seasonYear ?? second.id),
+    );
+  const detailRecommendations = (selectedSeries.recommendations ?? [])
+
+    .slice(0, 12);
+  const seoFacts = [
+    selectedSeries.genres?.length
+      ? `${t("genre")}: ${selectedSeries.genres.join(", ")}`
+      : "",
+    selectedSeries.status ? `${t("status")}: ${selectedSeries.status}` : "",
+    selectedSeries.episodes != null
+      ? `${t("episodes")}: ${selectedSeries.episodes}`
+      : "",
+  ].filter(Boolean);
+  const seoDescription = description || seoFacts.join(" · ");
   const availableProviders = episodeProviders.filter((provider) =>
     audioTypes.some((audio) => (provider.episodes?.[audio]?.length ?? 0) > 0),
   );
-  const streams = episodePlayback?.streams ?? [];
-  const selectedStream = streams[selectedStreamIndex] ?? streams[0];
-
+  const episodeChoicesById = new Map<number, EpisodeChoice>();
+  for (const provider of availableProviders) {
+    for (const audio of audioTypes) {
+      for (const episode of provider.episodes?.[audio] ?? []) {
+        const choice = episodeChoicesById.get(episode.number) ?? {
+          number: episode.number,
+          candidates: [],
+        };
+        if (
+          !choice.candidates.some(
+            (candidate) =>
+              candidate.provider === provider.name &&
+              candidate.episode.audio === episode.audio,
+          )
+        ) {
+          choice.candidates.push({ provider: provider.name, episode });
+        }
+        episodeChoicesById.set(episode.number, choice);
+      }
+    }
+  }
+  const episodeChoices = [...episodeChoicesById.values()].sort(
+    (first, second) => second.number - first.number,
+  );
+  const episodePageCount = Math.ceil(episodeChoices.length / episodesPerPage);
+  const visibleEpisodeChoices = episodeChoices.slice(
+    (episodePage - 1) * episodesPerPage,
+    episodePage * episodesPerPage,
+  );
   return (
-    <main>
-      <Link to="/animes">{t("backToSeries")}</Link>
-      <h1>{title}</h1>
-      {selectedSeries.coverImage?.large && (
-        <img src={selectedSeries.coverImage.large} alt={title} />
-      )}
-      {description && <p style={{ whiteSpace: "pre-line" }}>{description}</p>}
-      <dl>
-        {selectedSeries.format && (
-          <div>
-            <dt>{t("type")}</dt>
-            <dd>{selectedSeries.format}</dd>
+    <main className="page-shell">
+      <Seo
+        title={t("seoAnimeDetailTitle", { title })}
+        description={seoDescription}
+        image={seriesPoster}
+        pageType="TVSeries"
+        structuredData={{
+          name: title,
+          ...(description ? { description } : {}),
+          ...(seriesPoster ? { image: seriesPoster } : {}),
+          ...(selectedSeries.genres?.length
+            ? { genre: selectedSeries.genres }
+            : {}),
+          ...(selectedSeries.episodes != null
+            ? { numberOfEpisodes: selectedSeries.episodes }
+            : {}),
+          ...(selectedSeries.startDate?.year
+            ? { datePublished: String(selectedSeries.startDate.year) }
+            : {}),
+        }}
+        breadcrumbs={[
+          { name: "OtakuVerse", path: "/" },
+          { name: t("anime"), path: "/animes" },
+          { name: title },
+        ]}
+      />
+      <div className="media-detail__hero anime-detail__hero">
+        {(selectedSeries.coverImage?.extraLarge ||
+          selectedSeries.coverImage?.large) && (
+          <img
+            src={
+              selectedSeries.coverImage.extraLarge ??
+              selectedSeries.coverImage.large ??
+              undefined
+            }
+            alt={title}
+            loading="lazy"
+            decoding="async"
+          />
+        )}
+        <div className="media-detail__content">
+          <div className="anime-detail__title-row">
+            <h1>{title}</h1>
+            {selectedSeries.status && (
+              <span className="anime-detail__status" aria-label={t("status")}>
+                {selectedSeries.status}
+              </span>
+            )}
           </div>
-        )}
-        {selectedSeries.episodes != null && (
-          <div>
-            <dt>{t("episodes")}</dt>
-            <dd>
-              {new Intl.NumberFormat(language).format(selectedSeries.episodes)}
-            </dd>
-          </div>
-        )}
-        {selectedSeries.status && (
-          <div>
-            <dt>{t("status")}</dt>
-            <dd>{selectedSeries.status}</dd>
-          </div>
-        )}
-      </dl>
-
-      <section id="episodes">
-        <h2>{t("videoOptions")}</h2>
-        {trailerUrl && (
-          <p>
-            <a href={trailerUrl} target="_blank" rel="noopener noreferrer">
-              {t("watchTrailer")}
-            </a>
-          </p>
-        )}
-        {episodes.length > 0 ? (
-          <ol>
-            {episodes.map((episode, index) => (
-              <li key={`${episode.url}-${index}`}>
-                <article>
-                  {episode.thumbnail && (
-                    <img
-                      src={episode.thumbnail}
-                      alt=""
-                      loading="lazy"
-                    />
-                  )}
-                  <h3>{episode.title || t("episode", { number: index + 1 })}</h3>
-                  <a
-                    href={episode.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+          {alternateTitles.length > 0 && (
+            <p className="media-detail__alternate-title">
+              {alternateTitles.join(" · ")}
+            </p>
+          )}
+          {description && (
+            <section>
+              <h2>{t("synopsis")}</h2>
+              <p className="media-detail__synopsis">{description}</p>
+            </section>
+          )}
+          {selectedSeries.genres && selectedSeries.genres.length > 0 && (
+            <dl>
+              <div className="media-detail__metadata--inline">
+                <dt>{t("genre")}</dt>
+                <dd>{selectedSeries.genres.join(" · ")}</dd>
+              </div>
+            </dl>
+          )}
+          {seasonOptions.length > 1 && (
+            <section className="media-detail__seasons" aria-label={t("seasons")}>
+              <h2>{t("seasons")}</h2>
+              <div className="media-detail__season-buttons">
+                {seasonOptions.map((season, index) => (
+                  <button
+                    key={season.id}
+                    type="button"
+                    className="media-detail__season-button"
+                    aria-current={season.id === selectedSeries.id ? "page" : undefined}
+                    onClick={() =>
+                      navigate(
+                        `/animes/${encodeURIComponent(season.title)}/series/${season.id}`,
+                      )
+                    }
                   >
-                    {t("watchOnSite", {
-                      site: episode.site ?? t("videoProvider"),
-                    })}
-                  </a>
-                </article>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>{t("noEpisodeSources")}</p>
-        )}
-      </section>
+                    {t("seasonNumber", { number: index + 1 })}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
 
-      <section>
+      <section id="episode-list">
         <h2>{t("episodes")}</h2>
         {episodesLoading ? (
-          <p>{t("loadingEpisodes")}</p>
+          <ChapterListSkeleton count={5} />
         ) : episodesError ? (
-          <p role="alert">
-            {t("episodesLoadError", { detail: episodesError })}
-          </p>
-        ) : availableProviders.length > 0 ? (
-          availableProviders.map((provider) => (
-            <section key={provider.name}>
-              <h3>{provider.name}</h3>
-              {audioTypes.map((audio) => {
-                const providerEpisodes = provider.episodes?.[audio] ?? [];
-                if (providerEpisodes.length === 0) return null;
+          <p role="status">{t("catalogUnavailable")}</p>
+        ) : episodeChoices.length > 0 ? (
+          <>
+            <ol className="anime-episode-grid">
+              {visibleEpisodeChoices.map((choice) => {
+                const versions = choice.candidates.filter(
+                  (candidate) => candidate.episode.audio !== "raw",
+                );
+                const episodeCandidate =
+                  versions.find((candidate) => candidate.episode.audio === "sub") ??
+                  versions[0] ??
+                  null;
+                if (!episodeCandidate) return null;
+                const episodeAirDate =
+                  episodeCandidate.episode.airDate ??
+                  (selectedSeries.nextAiringEpisode?.episode === choice.number
+                    ? new Date(
+                        selectedSeries.nextAiringEpisode.airingAt * 1000,
+                      ).toISOString()
+                    : null);
 
                 return (
-                  <section key={audio}>
-                    <h4>{t(audioLabelKeys[audio])}</h4>
-                    <ol>
-                      {providerEpisodes.map((episode) => (
-                        <li key={episode.id}>
-                          {episode.image && (
+                  <li key={choice.number}>
+                    <article className="anime-episode-card anime-episode-card--selectable">
+                      <Link
+                        className="anime-episode-card__select"
+                        to={
+                          `/animes/${encodeURIComponent(title)}/series/${selectedSeries.id}` +
+                          `/episode/${episodeCandidate.provider}/${episodeCandidate.episode.audio}/${choice.number}`
+                        }
+                        aria-label={t("playEpisode", { number: choice.number })}
+                      >
+                        <div className="anime-episode-card__thumbnail">
+                          {(episodeCandidate.episode.image || seriesPoster) && (
                             <img
-                              src={episode.image}
+                              src={episodeCandidate.episode.image ?? seriesPoster}
                               alt=""
                               loading="lazy"
+                              decoding="async"
                             />
                           )}
-                          <strong>
-                            {t("episode", { number: episode.number })}
-                          </strong>
-                          {episode.title && <span> — {episode.title}</span>}
-                          {episode.airDate && (
-                            <time dateTime={episode.airDate}>
-                              {" "}
-                              · {formatAirDate(episode.airDate, language)}
-                            </time>
-                          )}
-                          {episode.audio === "raw" ? (
-                            <p>{t("rawAudioUnavailable")}</p>
-                          ) : (
-                            <button
-                              type="button"
-                              aria-pressed={
-                                selectedEpisode?.id === episode.id &&
-                                selectedEpisodeProvider === provider.name
-                              }
-                              onClick={() => {
-                                setSelectedStreamIndex(0);
-                                void playEpisode(
-                                  selectedSeries.id,
-                                  provider.name,
-                                  episode,
-                                );
-                              }}
-                            >
-                              {t("playEpisode", { number: episode.number })}
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  </section>
+                          <span className="anime-episode-card__details">
+                            <strong>{t("episode", { number: choice.number })}</strong>
+                            {episodeAirDate && (
+                              <time dateTime={episodeAirDate}>
+                                {formatAirDate(episodeAirDate, language)}
+                              </time>
+                            )}
+                          </span>
+                        </div>
+                      </Link>
+                    </article>
+                  </li>
                 );
               })}
-            </section>
-          ))
+            </ol>
+            {episodePageCount > 1 && (
+              <nav
+                className="media-catalog__pagination"
+                aria-label={t("episodes")}
+              >
+                <button
+                  type="button"
+                  disabled={episodePage <= 1}
+                  onClick={() => {
+                    updateEpisodePage((current) => current - 1);
+                    document.getElementById("episode-list")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  }}
+                >
+                  {t("previousPage")}
+                </button>
+                <span>
+                  {t("pageOf", { page: episodePage, total: episodePageCount })}
+                </span>
+                <button
+                  type="button"
+                  disabled={episodePage >= episodePageCount}
+                  onClick={() => {
+                    updateEpisodePage((current) => current + 1);
+                    document.getElementById("episode-list")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  }}
+                >
+                  {t("nextPage")}
+                </button>
+              </nav>
+            )}
+          </>
         ) : (
           <p>{t("noEpisodeList")}</p>
         )}
       </section>
 
-      {selectedEpisode && (
-        <section>
-          <h2>{t("nowPlayingEpisode", { number: selectedEpisode.number })}</h2>
-          {playbackLoading && <p>{t("loadingVideo")}</p>}
-          {playbackError && (
-            <p role="alert">
-              {t("episodePlaybackError", { detail: playbackError })}
-            </p>
-          )}
-          {streams.length > 0 && (
-            <>
-              <div role="group" aria-label={t("videoOptions")}>
-                {streams.map((stream, index) => (
-                  <button
-                    key={`${stream.server}-${stream.index}`}
-                    type="button"
-                    aria-pressed={selectedStreamIndex === index}
-                    onClick={() => setSelectedStreamIndex(index)}
-                  >
-                    {stream.server}
-                  </button>
-                ))}
-              </div>
-              {selectedStream?.embed ? (
-                <iframe
-                  key={selectedStream.embed}
-                  src={selectedStream.embed}
-                  title={t("episodeVideoTitle", {
-                    title,
-                    number: selectedEpisode.number,
-                  })}
-                  width="100%"
-                  height="480"
-                  allow="autoplay; fullscreen; picture-in-picture"
-                  allowFullScreen
-                />
-              ) : selectedStream ? (
-                <video
-                  key={selectedStream.proxiedUrl ?? selectedStream.url}
-                  controls
-                  src={selectedStream.proxiedUrl ?? selectedStream.url}
-                />
-              ) : null}
-            </>
-          )}
-        </section>
-      )}
+      {detailRecommendations.length > 0 && (
+          <section>
+            <Carousel
+              label={t("recommendations")}
+              heading={t("recommendations")}
+              previousLabel={t("carouselPrevious")}
+              nextLabel={t("carouselNext")}
+            >
+              {detailRecommendations.map((recommendation) => {
+                const recommendationTitle =
+                  recommendation.title || `Series ${recommendation.id}`;
+                return (
+                  <MediaCard
+                    key={recommendation.id}
+                    title={recommendationTitle}
+                    image={recommendation.poster}
+                    posterOnly
+                    to={`/animes/${encodeURIComponent(recommendationTitle)}/series/${recommendation.id}`}
+                  />
+                );
+              })}
+            </Carousel>
+          </section>
+        )}
     </main>
   );
 }

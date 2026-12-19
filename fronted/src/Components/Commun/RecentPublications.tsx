@@ -11,6 +11,7 @@ import type {
   SeriesEpisode,
   SeriesEpisodeProvider,
 } from "../../interfaces/Series.interface";
+import { SkeletonBlock } from "./LoadingSkeleton";
 import "./MediaCatalog.css";
 
 function useNearViewport<T extends HTMLElement>() {
@@ -61,20 +62,44 @@ function relativeDate(value: string | null | undefined, language: string) {
   return formatter.format(seconds, "second");
 }
 
-function latestRelease(chapter: MangaChapter): MangaTranslation | undefined {
-  return [...chapter.translations].sort((left, right) => {
+function publicationDate(value: string | null | undefined, language: string) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(date);
+}
+
+function latestRelease(
+  chapter: MangaChapter,
+  language: string,
+): MangaTranslation | undefined {
+  const selectedLanguage = language.startsWith("es") ? "es" : "en";
+  const matching = chapter.translations.filter((translation) => {
+    const value = translation.language?.trim().toLowerCase() ?? "";
+    return selectedLanguage === "es"
+      ? value === "es" ||
+          value.startsWith("es-") ||
+          value.includes("spanish") ||
+          value.includes("español")
+      : value === "en" ||
+          value.startsWith("en-") ||
+          value.includes("english");
+  });
+  const recentFirst = (left: MangaTranslation, right: MangaTranslation) => {
     const leftDate = left.date ? new Date(left.date).getTime() : Number.NaN;
     const rightDate = right.date ? new Date(right.date).getTime() : Number.NaN;
     if (Number.isNaN(leftDate)) return Number.isNaN(rightDate) ? 0 : 1;
     if (Number.isNaN(rightDate)) return -1;
     return rightDate - leftDate;
-  })[0];
+  };
+  return [...(matching.length > 0 ? matching : chapter.translations)]
+    .sort(recentFirst)[0];
 }
 
 interface RecentMangaPublicationsProps {
   mangaId: string;
   title: string;
-  category: MangaCategory;
+  category: MangaCategory | "adult";
   language: string;
   onLanguagesAvailable?: (mangaId: string, languages: string[]) => void;
 }
@@ -101,7 +126,7 @@ export function RecentMangaPublications({
             .map((chapter, index) => ({
               chapter,
               index,
-              release: latestRelease(chapter),
+              release: latestRelease(chapter, language),
             }))
             .sort((left, right) => {
               const leftDate = left.release?.date
@@ -142,21 +167,20 @@ export function RecentMangaPublications({
     return () => {
       active = false;
     };
-  }, [mangaId, onLanguagesAvailable, t, visible]);
+  }, [language, mangaId, onLanguagesAvailable, t, visible]);
 
   return (
-    <section className="media-card__publications" ref={ref}>
+    <section className="media-card__publications media-card__publications--manga" ref={ref}>
       <h4>{t("chapters")}</h4>
-      {!visible && <p>{t("loadingChapters")}</p>}
-      {visible && chapters === null && !error && <p>{t("loadingChapters")}</p>}
+      {!visible && <SkeletonBlock className="publication-skeleton" />}
+      {visible && chapters === null && !error && <SkeletonBlock className="publication-skeleton" />}
       {error && (
-        <p role="alert">{t("chapterLoadError", { detail: error })}</p>
+        <p role="status">{t("catalogUnavailable")}</p>
       )}
-      {chapters?.length === 0 && <p>{t("noChapters")}</p>}
       {chapters && chapters.length > 0 && (
         <ul>
           {chapters.map((chapter, index) => {
-            const release = latestRelease(chapter);
+            const release = latestRelease(chapter, language);
             const label =
               chapter.number !== undefined
                 ? t("chapter", { number: chapter.number })
@@ -167,33 +191,36 @@ export function RecentMangaPublications({
               (chapter.number !== undefined
                 ? String(chapter.number)
                 : t("publication"));
+            const date = relativeDate(release?.date, language);
+            const details = (
+              <>
+                <span className="media-card__chapter-chevron" aria-hidden="true">
+                  »
+                </span>
+                <span className="media-card__chapter-title">{label}</span>
+                {date && (
+                  <time
+                    dateTime={release?.date}
+                    title={publicationDate(release?.date, language) ?? undefined}
+                  >
+                    {date}
+                  </time>
+                )}
+              </>
+            );
 
             return (
               <li key={`${release?.id_chapter ?? label}-${index}`}>
-                <span>{label}</span>
-                {chapter.translations.length > 0 && (
-                  <small>
-                    {[
-                      ...new Set(
-                        chapter.translations
-                          .map((translation) => translation.language?.toUpperCase())
-                          .filter((value): value is string => Boolean(value)),
-                      ),
-                    ].join(", ")}
-                  </small>
-                )}
-                {relativeDate(release?.date, language) && (
-                  <time dateTime={release?.date}>
-                    {relativeDate(release?.date, language)}
-                  </time>
-                )}
                 {release && (
                   <Link
+                    className="media-card__chapter-link"
                     to={`/${encodeURIComponent(title)}/read/${encodeURIComponent(release.id_chapter)}/${encodeURIComponent(chapterName)}?type=${category}`}
+                    aria-label={`${t("read")} ${label}`}
                   >
-                    {t("read")}
+                    {details}
                   </Link>
                 )}
+                {!release && details}
               </li>
             );
           })}
@@ -204,16 +231,26 @@ export function RecentMangaPublications({
 }
 
 function latestEpisodes(providers: SeriesEpisodeProvider[]) {
-  const unique = new Map<string, {
+  const unique = new Map<number, {
     episode: SeriesEpisode;
     provider: SeriesEpisodeProvider["name"];
   }>();
+  const audioPriority: Record<SeriesEpisode["audio"], number> = {
+    sub: 0,
+    dub: 1,
+    raw: 2,
+  };
 
   for (const provider of providers) {
     for (const audio of ["sub", "dub", "raw"] as const) {
       for (const episode of provider.episodes?.[audio] ?? []) {
-        const key = `${episode.number}:${audio}`;
-        if (!unique.has(key)) unique.set(key, { episode, provider: provider.name });
+        const existing = unique.get(episode.number);
+        if (
+          !existing ||
+          audioPriority[episode.audio] < audioPriority[existing.episode.audio]
+        ) {
+          unique.set(episode.number, { episode, provider: provider.name });
+        }
       }
     }
   }
@@ -292,8 +329,8 @@ export function RecentSeriesPublications({
   return (
     <section className="media-card__publications" ref={ref}>
       <h4>{t("episodes")}</h4>
-      {!visible && <p>{t("loadingEpisodes")}</p>}
-      {visible && episodes === null && !error && <p>{t("loadingEpisodes")}</p>}
+      {!visible && <SkeletonBlock className="publication-skeleton" />}
+      {visible && episodes === null && !error && <SkeletonBlock className="publication-skeleton" />}
       {error && (
         <p role="alert">{t("episodesLoadError", { detail: error })}</p>
       )}
@@ -301,28 +338,33 @@ export function RecentSeriesPublications({
       {episodes && episodes.length > 0 && (
         <ul>
           {episodes.map(({ episode, provider }) => {
-            const query = new URLSearchParams({
-              episode: String(episode.number),
-              audio: episode.audio,
-              provider,
-            });
-            const target = `/animes/${encodeURIComponent(title)}/series/${seriesId}`;
             const playable = episode.audio !== "raw";
+            const target =
+              `/animes/${encodeURIComponent(title)}/series/${seriesId}` +
+              `/episode/${provider}/${episode.audio}/${episode.number}`;
             return (
               <li key={`${episode.number}:${episode.audio}`}>
-                <span>
-                  {episode.title || t("episode", { number: episode.number })}
-                </span>
-                <small>{t(`audio${episode.audio[0].toUpperCase()}${episode.audio.slice(1)}`)}</small>
-                {relativeDate(episode.airDate, language) && (
-                  <time dateTime={episode.airDate ?? undefined}>
-                    {relativeDate(episode.airDate, language)}
-                  </time>
-                )}
                 <Link
-                  to={playable ? `${target}?${query}#episodes` : `${target}#episodes`}
+                  className="media-card__chapter-link"
+                  to={playable ? target : `/animes/${encodeURIComponent(title)}/series/${seriesId}#episode-list`}
+                  aria-label={t("playEpisode", { number: episode.number })}
                 >
-                  {t("watch")}
+                  <span className="media-card__chapter-chevron" aria-hidden="true">
+                    »
+                  </span>
+                  <span className="media-card__chapter-title">
+                    {episode.title || t("episode", { number: episode.number })}
+                  </span>
+                  {relativeDate(episode.airDate, language) && (
+                    <time
+                      dateTime={episode.airDate ?? undefined}
+                      title={
+                        publicationDate(episode.airDate, language) ?? undefined
+                      }
+                    >
+                      {relativeDate(episode.airDate, language)}
+                    </time>
+                  )}
                 </Link>
               </li>
             );

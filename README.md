@@ -99,6 +99,62 @@ VITE_API_URL=http://localhost:3001
 
 Restart the Vite development server after changing environment variables.
 
+## Deploying the frontend to GitHub Pages
+
+The workflow in `.github/workflows/deploy-pages.yml` builds and deploys the
+frontend when changes are pushed to `main`. It uses the repository name as the
+project-site base path and publishes a `404.html` fallback so React Router
+routes continue to work after refresh.
+
+The site URL will be `https://eduard38655.github.io/OtakuVerse/`.
+
+GitHub Pages hosts static files only; it does not run the CoorenLabs API. Before
+deploying:
+
+1. Deploy CoorenLabs to a public hosting provider that supports its Node.js or
+   Bun runtime. Configure its production environment with `NODE_ENV=production`,
+   `SERVER_ORIGIN` set to the API's public URL, and
+   `CORS_ORIGIN=https://eduard38655.github.io`.
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions
+   → Variables** and create `VITE_API_URL` with the public HTTPS URL of that API
+   (for example, `https://api.example.com`; do not include a trailing slash).
+3. In **Settings → Pages**, set the build and deployment source to **GitHub
+   Actions**.
+4. Push a change to `main`, or run the **Deploy to GitHub Pages** workflow
+   manually from the Actions tab.
+
+The workflow intentionally fails if `VITE_API_URL` is missing, rather than
+publishing a site that calls `localhost`.
+
+## SEO and indexing
+
+The frontend provides localized, category-specific titles, descriptions, and
+introductory text, plus canonical, Open Graph, and Twitter metadata after the
+React application loads. Missing artwork uses the site mark for social previews.
+Public catalog routes are listed in `fronted/public/sitemap.xml`. The frontend
+build generates `sitemap-index.xml` and separate sitemap files for eligible
+anime, manga/manhwa/manhua/comic, novel, and webtoon details using the configured
+API. It excludes adult manga, movies, duplicate URLs, and manga records without
+useful descriptive metadata. `robots.txt` points crawlers to the sitemap index.
+Set `VITE_API_URL` to the reachable public API URL in the Netlify build
+environment so detail sitemaps can be generated; without it, the build warns
+and includes only the static catalog and landing routes. `SITEMAP_SITE_URL`
+can override the public site URL (default:
+`https://animes-otakuverse.netlify.app`). If the production domain changes,
+update the default and the URLs in `fronted/public/sitemap.xml`. The static
+sitemap includes the catalog routes and three anime landing pages for Action,
+Romance, and the current season. Spanish dub/subtitle landing pages are
+deferred because provider data does not reliably identify the audio or
+subtitle language.
+
+The static React app client-renders detail metadata rather than including it
+in the initial HTML. The generated detail sitemaps help discovery but do not
+replace prerendering/SSR for reliable initial-page metadata. Language
+preference is currently stored locally rather than represented by separate
+locale URLs, so the app does not emit `hreflang` alternates. Submit
+`https://animes-otakuverse.netlify.app/sitemap-index.xml` in Search Console,
+not catalog page URLs.
+
 ## API Configuration
 
 Configuration files are read from `CoorenLabs/.env`.
@@ -130,11 +186,12 @@ The frontend includes routes for:
 | Route | Purpose |
 | --- | --- |
 | `/` | Main media catalog |
-| `/peliculas` | Movie catalog |
-| `/peliculas/:id` | Movie details |
+| `/anime` | Redirect to the anime catalog |
 | `/animes` | Anime catalog |
 | `/animes/:title/series/:id` | Anime details |
-| `/:tipo` | Category/catalog view |
+| `/manga`, `/manhwa`, `/manhua`, `/comics` | Manga category catalogs |
+| `/webtoons`, `/novelas` | Webtoon and light-novel catalogs |
+| `/webtoons/:id`, `/novelas/:id` | Webtoon and light-novel details |
 | `/:nombre/details/:id` | Manga or profile details |
 | `/:nombre/read/:id/:chapter` | Manga chapter reader |
 
@@ -143,7 +200,6 @@ The frontend includes routes for:
 Once the Cooren API is running:
 
 ```text
-GET /meta/anilist/popular-movies
 GET /meta/anilist/search/Your%20Query
 GET /anime/miruro/popular
 GET /anime/miruro/search/Your%20Query

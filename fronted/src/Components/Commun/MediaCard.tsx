@@ -8,6 +8,8 @@ interface MediaCardProps {
   to: string;
   children?: ReactNode;
   posterOnly?: boolean;
+  horizontal?: boolean;
+  hideTitle?: boolean;
 }
 
 function MediaCard({
@@ -16,11 +18,13 @@ function MediaCard({
   to,
   children,
   posterOnly = false,
+  horizontal = false,
+  hideTitle = false,
 }: MediaCardProps) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
 
   return (
-    <article className="media-card">
+    <article className={`media-card${horizontal ? " media-card--horizontal" : ""}`}>
       <Link
         className="media-card__link"
         to={to}
@@ -36,12 +40,28 @@ function MediaCard({
               onError={() => setFailedImage(image)}
             />
           ) : (
-            <span>{title}</span>
+            <span className="media-card__poster-fallback">
+              {hideTitle ? "◈" : title}
+            </span>
+          )}
+          {image && !horizontal && (
+            <span className="media-card__poster-title">{title}</span>
           )}
         </div>
-        {!posterOnly && <h3 className="media-card__title">{title}</h3>}
       </Link>
-      {children && <div className="media-card__extra">{children}</div>}
+      {horizontal && !posterOnly && (
+        <div className="media-card__horizontal-content">
+          {!hideTitle && (
+            <Link className="media-card__title media-card__title--horizontal" to={to}>
+              {title}
+            </Link>
+          )}
+          {children && <div className="media-card__extra">{children}</div>}
+        </div>
+      )}
+      {!horizontal && children && (
+        <div className="media-card__extra">{children}</div>
+      )}
     </article>
   );
 }

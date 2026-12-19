@@ -158,6 +158,45 @@ export interface Series {
   updatedAt?: number | null;
 }
 
+export interface ComingSoonMedia {
+  id: number;
+  title: string;
+  poster?: string;
+  banner?: string;
+  type: string;
+  contentType: "ANIME" | "MANGA";
+  countryOfOrigin?: string | null;
+  status?: string | null;
+  statusCode?: string | null;
+  genres?: string[];
+  averageScore?: number | null;
+  popularity?: number | null;
+  description?: string;
+  startDate?: SeriesDate | null;
+  updatedAt?: number;
+}
+
+export interface MangaFormatDetail {
+  id: number;
+  title: string;
+  titleRomaji?: string;
+  titleNative?: string;
+  poster?: string;
+  banner?: string;
+  description?: string;
+  status?: string;
+  format?: string;
+  chapters?: number | null;
+  volumes?: number | null;
+  genres: string[];
+  averageScore?: number | null;
+  countryOfOrigin?: string;
+  source?: string | null;
+  startDate?: SeriesDate | null;
+  endDate?: SeriesDate | null;
+  siteUrl?: string;
+}
+
 export interface SeriesDetail extends Series {
   description?: string | null;
   hashtag?: string | null;
@@ -173,6 +212,33 @@ export interface SeriesDetail extends Series {
     site: string;
     type?: string | null;
   }[];
+  relations?: SeriesRelation[];
+  recommendations?: SeriesDetailRecommendation[];
+}
+
+export interface SeriesDetailRecommendation {
+  id: number;
+  title: string;
+  poster?: string;
+  format?: string;
+  status?: string;
+  episodes?: number | null;
+  averageScore?: number | null;
+  season?: string | null;
+  seasonYear?: number | null;
+}
+
+export interface SeriesRelation {
+  relationType: string;
+  id: number;
+  title: string;
+  poster?: string;
+  format?: string | null;
+  status?: string | null;
+  episodes?: number | null;
+  type?: string | null;
+  season?: string | null;
+  seasonYear?: number | null;
 }
 
 export interface SeriesPage {
